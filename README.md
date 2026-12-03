@@ -125,17 +125,11 @@ export RBENV_VERSION=mruby-4.0.0
 
 ## Install
 
-The module is not yet tagged for `go install`. Build from a checkout for now:
-
-```sh
-go build -o gomrbc ./cmd/gomrbc
-```
-
-After the first tagged release:
-
 ```sh
 go install github.com/onohiroki/go-mrbc/cmd/gomrbc@latest
 ```
+
+To build from a checkout instead, see [Build](#build).
 
 ## Build
 
