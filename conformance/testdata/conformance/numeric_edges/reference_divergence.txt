@@ -1,0 +1,1 @@
+mruby 4.0.0 raises RangeError for Integer#lcm overflow; go-mrbc promotes to BigInt.

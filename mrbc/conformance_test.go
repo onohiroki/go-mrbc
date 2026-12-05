@@ -78,8 +78,23 @@ func TestConformance(t *testing.T) {
 				t.Fatal(err)
 			}
 
+			_, referenceDivergence := readOptional(t, name+"/reference_divergence.txt")
+
 			refRun := runMruby(t, mruby, reference, args)
 			ourRun := runMruby(t, mruby, oursBinary, args)
+
+			if referenceDivergence {
+				// Known divergence from reference mruby behavior: require go-mrbc and
+				// mrbc to produce identical output on the reference VM, but do not
+				// compare against the expected stdout/status.
+				if ourRun.ExitCode != refRun.ExitCode {
+					t.Fatalf("go-mrbc and mrbc disagree on exit status (known divergence case):\n go-mrbc %d\n mrbc    %d\n%s", ourRun.ExitCode, refRun.ExitCode, ourRun.Stderr)
+				}
+				if ourRun.Stdout != refRun.Stdout {
+					t.Fatalf("go-mrbc and mrbc disagree (known divergence case):\n go-mrbc %q\n mrbc    %q", ourRun.Stdout, refRun.Stdout)
+				}
+				return
+			}
 
 			if refRun.ExitCode != wantStatus {
 				t.Fatalf("reference exit status = %d, want %d\n%s", refRun.ExitCode, wantStatus, refRun.Stderr)

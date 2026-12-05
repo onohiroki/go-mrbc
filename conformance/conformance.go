@@ -2,8 +2,10 @@
 // go-mrbc and go-mrbvm.
 //
 // Each case is a directory under FS containing main.rb, stdout.txt, and
-// optionally status.txt, stderr.txt, and args.txt. Keeping the corpus in one
-// module prevents the compiler and the VM from drifting apart.
+// optionally status.txt, stderr.txt, args.txt, and reference_divergence.txt.
+// A reference_divergence.txt marks a case where reference mruby behavior
+// differs from the expected output. Keeping the corpus in one module prevents
+// the compiler and the VM from drifting apart.
 package conformance
 
 import (
