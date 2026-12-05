@@ -15,7 +15,7 @@ ZeroDivisionError
 36
 36
 0
-RangeError
+13835058055282163712
 123
 123.5
 120
