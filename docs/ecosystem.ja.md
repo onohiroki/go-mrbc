@@ -170,13 +170,16 @@ CI も 2 つのリポジトリを並べてチェックアウトする。公開�
 `go-mrbvm` が `go-mrbc/bytecode` に依存するため、必ず `go-mrbc` を先に
 タグ付けする。
 
-1. `go-mrbc` をタグ付け（例: `v0.1.0`）
-2. `go-mrbvm` の require をそのタグに更新し、`replace` を削除
+1. `go-mrbc` をタグ付け（例: `v0.3.0`）
+2. `go-mrbvm`、`py2mrb`、`miniPerl2mrb` の require をそのタグに更新し、
+   `replace` を削除
 3. コンパイラと VM の全ゲートを実行
-4. `go-mrbvm` をタグ付け
+4. `go-mrbvm`、`py2mrb`、`miniPerl2mrb` をタグ付け
 
-2 つのリポジトリは同じバージョン番号を共有しない。`go-mrbvm` は
-semver 互換な `go-mrbc` を固定する。
+v0.3.0 シリーズでは `go-mrbc`、`go-mrbvm`、`py2mrb`、`miniPerl2mrb` が
+同じリリース番号を使う。`go-mrbc` を先にタグ付けし、依存側のリポジトリが
+そのタグを固定してローカル `replace` を外す。`go-mrbvm` は必要なバイトコード
+互換性をリリースノートに記録する。
 
 ## テストの対応
 

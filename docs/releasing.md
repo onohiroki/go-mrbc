@@ -1,9 +1,17 @@
 # Releasing go-mrbc and go-mrbvm
 
-The two modules are released in dependency order. `go-mrbvm` imports
-`go-mrbc/bytecode`, so the compiler tag must exist before the VM tag.
+The Go mruby modules are released in dependency order. `go-mrbvm`, `py2mrb`,
+and `miniPerl2mrb` depend on `go-mrbc/bytecode`, so the compiler tag must exist
+before the dependent tags.
 
-Replace the example version `v0.1.0` with the version being released.
+Starting with v0.3.0, `go-mrbc`, `go-mrbvm`, `py2mrb`, and `miniPerl2mrb`
+share the same release version. Replace the example version `v0.1.0` with the
+version being released.
+
+After go-mrbvm is tagged, update `py2mrb/go.mod` and `miniPerl2mrb/go.mod` to
+require the `go-mrbc` v<version> tag (and `go-mrbvm` v<version> for
+`miniPerl2mrb`), remove their local replaces, run their gates, and tag each
+with the same version.
 
 `origin` is the public GitHub remote and `private` is the Gitea
 development remote. Push release tags to both.

@@ -177,14 +177,16 @@ release removes the replace and pins a tagged `go-mrbc` version; see
 `go-mrbc` is tagged first because `go-mrbvm` depends on its `bytecode`
 package. A release sequence is:
 
-1. tag `go-mrbc` (for example `v0.1.0`)
-2. update `go-mrbvm` to require that tag and remove the local replace
+1. tag `go-mrbc` (for example `v0.3.0`)
+2. update `go-mrbvm`, `py2mrb`, and `miniPerl2mrb` to require that tag and
+   remove the local replace directives
 3. run the full compiler and VM gates
-4. tag `go-mrbvm`
+4. tag `go-mrbvm`, `py2mrb`, and `miniPerl2mrb`
 
-The repositories do not share a version number. `go-mrbvm` pins a
-semver-compatible `go-mrbc` release and records any required bytecode
-compatibility in its release notes.
+The v0.3.0 series uses the same release version across `go-mrbc`, `go-mrbvm`,
+`py2mrb`, and `miniPerl2mrb`. `go-mrbc` is tagged first; the dependent
+repositories then pin that release tag and drop any local `replace` directives.
+`go-mrbvm` records any required bytecode compatibility in its release notes.
 
 ## Testing map
 
