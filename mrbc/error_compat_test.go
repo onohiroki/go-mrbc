@@ -23,8 +23,8 @@ func TestErrorCompatibility(t *testing.T) {
 	if err != nil {
 		t.Skip("mrbc not found in PATH")
 	}
-	if err := toolchain.RequireVersion(mrbcPath, []string{"--version"}, "4.0"); err != nil {
-		t.Skipf("mrbc 4.0.0 is required: %v", err)
+	if err := toolchain.RequireVersion(mrbcPath, []string{"--version"}, "Prism-1.9.0"); err != nil {
+		t.Skipf("mrbc for mruby 4.1.1 is required: %v", err)
 	}
 
 	gomrbc := buildGomrbc(t)
@@ -41,6 +41,7 @@ func TestErrorCompatibility(t *testing.T) {
 		{"BEGIN block", "BEGIN { puts 1 }\n"},
 		{"global variable alias", "alias $a $b\n"},
 		{"subjectless case/in", "case\nin 1\nend\n"},
+		{"shareable constant magic comment", "# shareable_constant_value: literal\nX = 1\n"},
 	}
 
 	location := regexp.MustCompile(`:\d+:\d+:`)

@@ -41,7 +41,7 @@ func Run(bin string, args ...string) (Result, error) {
 }
 
 // RequireVersion checks that bin exists and reports the expected version
-// prefix. It is intended for tests that need mruby 4.0.0.
+// prefix. It is intended for tests that need mruby 4.1.1.
 func RequireVersion(bin string, args []string, want string) error {
 	result, err := Run(bin, args...)
 	if err != nil {

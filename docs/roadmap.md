@@ -34,9 +34,10 @@ English summary.
 - [x] M5 compile-parity harness over mruby's test tree
 - [x] M6 runtime-parity harness over mruby's test tree
 - [x] M7 remaining pattern and control-flow syntax
-- [x] M8 error compatibility, randomized differential tests, and 4.0.0 CI
+- [x] M8 error compatibility, randomized differential tests, and 4.1.1 CI
 - [x] `super`, `yield`, and `...` forwarding inside lambdas
 - [x] Optimized opcodes
+- [x] mruby 4.1.1 follow-up: `defined?`, `it`, safe-navigation op-assignment, implicit-rest block parameters
 
 ## M0 - Parser integration
 
@@ -51,7 +52,7 @@ English summary.
 - Implement the opcode table and instruction encoder, including `EXT1`/`EXT2`/
   `EXT3`.
 - Implement the RITE 04.00 container, irep records, pools, and symbol tables.
-- Execute a hand-written irep on mruby 4.0.0 as a smoke test.
+- Execute a hand-written irep on mruby 4.1.1 as a smoke test.
 - Add a Go disassembler for `--verbose`.
 
 ## M1 - Practical macro subset
@@ -93,10 +94,10 @@ information, and a practical pattern-matching subset are implemented.
 - `defined?`.
 - Performance improvements.
 
-Status: `defined?` and hash patterns are implemented. Alternation, find, and
-array-rest patterns remain. Optimized opcodes are implemented; see
-[operator-opcodes.ja.md](operator-opcodes.ja.md) for the contract and the
-VM-side fallback.
+Status: `defined?` (including the mruby 4.1 runtime helper forms), hash,
+alternation, find, and array-rest patterns are implemented. Optimized opcodes
+are implemented; see [operator-opcodes.ja.md](operator-opcodes.ja.md) for the
+contract and the VM-side fallback.
 
 ## M5 - Compatibility harness
 
@@ -105,8 +106,8 @@ VM-side fallback.
 - Use the failures as the priority list for syntax support.
 
 Status: `cmd/compat` is implemented and run against `mruby/test` and
-`mruby/mrbgems`. The 2026-11-19 snapshot reports 237 files, 234 accepted by
-both, 0 gaps, and 3 files rejected by both compilers. See
+`mruby/mrbgems`. The 2026-12-17 snapshot of the mruby 4.1.1 tag reports 204
+files accepted by both compilers and 0 gaps (vendored Prism excluded). See
 [compatibility-report.md](compatibility-report.md).
 
 The harness compares compilation only. Runtime behavior is covered by the
@@ -122,9 +123,9 @@ conformance suite, including cases for modern syntax and destructuring.
   match, comparing partial output.
 - Fix the compiler defects surfaced by the run.
 
-Status: `cmd/runtimecompat` is implemented. The snapshot of the development
-tree covers 160 runnable files and is tracked in the compatibility report; the
-primary 4.0.0 measurement is exact.
+Status: `cmd/runtimecompat` is implemented. The mruby 4.1.1 snapshot covers
+135 runnable files and all 135 behave identically to the reference compiler;
+see the compatibility report.
 
 The run also surfaced and fixed several compiler defects:
 
@@ -151,17 +152,18 @@ See [compatibility-report.md](compatibility-report.md) for the full snapshot.
 - Rightward pattern matching (`value => pattern`) and the `in` predicate form.
 - Parsing and compiling regexp and interpolated-string patterns.
 
-Status: implemented. Against the mruby 4.0.0 tag with default `mrbc` as the
-reference, **153 of 153 files compile and 106 of 106 runnable files behave
-identically**.
+Status: implemented. Against the mruby 4.1.1 tag with default `mrbc` as the
+reference, **204 of 204 files compile and 135 of 135 runnable files behave
+identically** (the vendored Prism submodule is excluded from the scan).
 
-A for-loop scope bug surfaced by the development tree was also fixed: a block
-nested in a `for` body can now capture both its own parameters and the for
-body's locals. The runtime oracle switched from `mrbc --no-optimize` to the
-default `mrbc`, which surfaced and fixed keyword-hash classification, `redo`
-unwinding through `ensure`, argument forwarding with leading arguments, and
-`super` in top-level blocks. Lambdas now inherit the enclosing method context,
-so `super`, `yield`, and `...` forwarding work inside a lambda.
+A for-loop scope bug was also fixed: a block nested in a `for` body can now
+capture both its own parameters and the for body's locals. The runtime oracle
+uses the default `mrbc`, which surfaced and fixed keyword-hash classification,
+`redo` unwinding through `ensure`, argument forwarding with leading arguments,
+and `super` in top-level blocks. Lambdas inherit the enclosing method context,
+so `super`, `yield`, and `...` forwarding work inside a lambda. For 4.1.1 this
+was extended with `defined?`, `it`, safe-navigation op-assignment, and
+implicit-rest block parameters.
 
 See [compatibility-report.md](compatibility-report.md) for the full snapshot.
 
@@ -170,14 +172,14 @@ See [compatibility-report.md](compatibility-report.md) for the full snapshot.
 - Compare CLI exit status and diagnostic shape for invalid programs.
 - Add a seeded randomized differential test that generates programs within
   the supported subset and compares both binaries at runtime.
-- Pin mruby to the 4.0.0 tag in CI and make both parity harnesses strict
+- Pin mruby to the 4.1.1 tag in CI and make both parity harnesses strict
   (`-fail`).
 
 Status: implemented. `TestErrorCompatibility` checks exit status and located
 diagnostics (not exact wording). `TestRandomizedDifferential` runs 50 seeded
 programs by default and 200 in CI. `.github/workflows/ci.yml` builds mruby
-4.0.0 and runs `go vet`, `go test`, `cmd/compat -fail`, and
-`cmd/runtimecompat -fail`.
+4.1.1 with its Prism submodule and runs `go vet`, `go test`,
+`cmd/compat -fail`, and `cmd/runtimecompat -fail`.
 
 ## Parallel project: go-mrbvm
 
@@ -185,7 +187,7 @@ The pure-Go mruby VM is developed separately as
 [`go-mrbvm`](https://github.com/onohiroki/go-mrbvm). It consumes the
 `bytecode` package from this module for RITE loading and instruction decoding,
 and reuses the conformance corpus. The compiler remains independent of the VM
-and always uses mruby 4.0.0 as the reference implementation.
+and always uses mruby 4.1.1 as the reference implementation.
 
 The initial VM plan is kept here so both projects share a single contract:
 [go-mrbvm plan](go-mrbvm-plan.md).

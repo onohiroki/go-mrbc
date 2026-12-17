@@ -1,4 +1,3 @@
-# shareable_constant_value: literal
 m = class ClassExpr; :body_value end
 p m
 p(class EmptyClass end)

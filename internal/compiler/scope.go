@@ -174,6 +174,11 @@ func (s *scope) initLocals(locals []string) error {
 				return err
 			}
 			positional++
+		case frontend.ParamIt:
+			// `it` occupies slot 1 without a local name, matching mruby's
+			// placeholder entry for the implicit parameter.
+			positional++
+			next++
 		case frontend.ParamDestructure:
 			name := fmt.Sprintf("__arg_destructure_%d", i)
 			param.Name = name
@@ -399,7 +404,7 @@ func (s *scope) enterAspec() (uint32, int) {
 	var req, opt, rest, post, keywords, keywordRest, block, noBlock int
 	for _, param := range s.params {
 		switch param.Kind {
-		case frontend.ParamRequired:
+		case frontend.ParamRequired, frontend.ParamIt:
 			req++
 		case frontend.ParamDestructure:
 			req++

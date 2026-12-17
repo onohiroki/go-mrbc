@@ -53,7 +53,7 @@ func TestReadMrbcBinary(t *testing.T) {
 	cmd := exec.Command(mrbc, "-o", out, src)
 	cmd.Env = os.Environ()
 	if output, err := cmd.CombinedOutput(); err != nil {
-		t.Skipf("mrbc failed (mruby 4.0.0 required): %v\n%s", err, output)
+		t.Skipf("mrbc failed (mruby 4.1.1 required): %v\n%s", err, output)
 	}
 	data, err := os.ReadFile(out)
 	if err != nil {

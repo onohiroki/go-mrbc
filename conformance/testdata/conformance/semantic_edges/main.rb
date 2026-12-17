@@ -51,14 +51,6 @@ for i in 0...3
 end
 p a
 
-def no_block(&nil); end
-no_block
-begin
-  no_block { }
-rescue => e
-  p e.class
-end
-
 raised = proc { super }
 begin
   raised.call

@@ -2,7 +2,7 @@
 # a fast path, but alias_method, send, method_defined?, and respond_to? must
 # keep seeing the builtin implementation. This case is shared with go-mrbvm
 # and deliberately avoids asserting the result of an opcode after a
-# redefinition, because mruby 4.0.0 and CRuby differ there.
+# redefinition, because mruby and CRuby can differ there.
 
 class Integer
   alias_method :__add_before_test, :+

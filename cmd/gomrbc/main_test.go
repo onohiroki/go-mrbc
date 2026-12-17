@@ -33,7 +33,7 @@ func TestVersionAndCopyright(t *testing.T) {
 		if code != 0 {
 			t.Fatalf("exit code = %d, want 0 (stderr: %s)", code, stderr)
 		}
-		if !strings.Contains(stdout, "gomrbc "+mrbc.Version) || !strings.Contains(stdout, "mruby 4.0.0") {
+		if !strings.Contains(stdout, "gomrbc "+mrbc.Version) || !strings.Contains(stdout, "mruby 4.1.1") {
 			t.Fatalf("version output = %q", stdout)
 		}
 		if stderr != "" {

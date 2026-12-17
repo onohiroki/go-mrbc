@@ -5,5 +5,4 @@
 [[1, 2], {c: 3}, true]
 [[9, 1, 2], {c: 3}, true]
 [1, 2, 3, 4, 1, 2, 3, 4, 4]
-ArgumentError
 :super_outside_method

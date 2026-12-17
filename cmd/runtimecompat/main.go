@@ -296,8 +296,9 @@ func checkVersion(mrbcPath string) error {
 	if err != nil {
 		return fmt.Errorf("mrbc --version failed: %w", err)
 	}
-	if !strings.Contains(string(out), "4.0") {
-		return fmt.Errorf("mrbc 4.0.0 is required, got: %s", strings.TrimSpace(string(out)))
+	version := string(out)
+	if !strings.Contains(version, "RITE0400") || !strings.Contains(version, "Prism-1.9.0") {
+		return fmt.Errorf("mrbc for mruby 4.1.1 (RITE0400 / Prism-1.9.0) is required, got: %s", strings.TrimSpace(version))
 	}
 	return nil
 }
@@ -310,14 +311,20 @@ func collectTests(roots []string) ([]string, error) {
 			if err != nil {
 				return err
 			}
+			slash := filepath.ToSlash(path)
 			if entry.IsDir() {
+				if strings.Contains(slash, "/mrbgems/mruby-compiler/lib/prism") {
+					return filepath.SkipDir
+				}
 				return nil
 			}
 			if filepath.Ext(path) != ".rb" || seen[path] {
 				return nil
 			}
 			// Only test files; mrblib and tools are not standalone tests.
-			slash := filepath.ToSlash(path)
+			if strings.Contains(slash, "/mrbgems/mruby-compiler/lib/prism/") {
+				return nil
+			}
 			base := filepath.Base(path)
 			if base == "assert.rb" || base == "bintest.rb" {
 				return nil

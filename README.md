@@ -5,7 +5,7 @@
 A from-scratch Go implementation of mruby's `mrbc` bytecode compiler.
 
 `go-mrbc` parses Ruby with [go-ruby-prism](https://github.com/danielgatis/go-ruby-prism)
-and produces **RITE 04.00** bytecode that runs on the official **mruby 4.0.0**
+and produces **RITE 04.00** bytecode that runs on the official **mruby 4.1.1**
 virtual machine. Everything except the parser is implemented in pure Go.
 
 The long-term goal is to use mruby as an embedded macro language for tools
@@ -40,7 +40,7 @@ AI coding assistance.
 
 ```text
 Ruby source ──▶ go-mrbc ──▶ RITE 04.00 ──▶ go-mrbvm
-                                      └──▶ mruby 4.0.0 (reference)
+                                      └──▶ mruby 4.1.1 (reference)
 ```
 
 - `go-mrbc` parses Ruby, lowers it, and writes bytecode. It has no dependency
@@ -57,19 +57,19 @@ order, version pinning, and the shared contract are described in
 
 This project is under active development. The RITE writer, opcode codec, Prism
 lowering, and the current macro-language milestones are implemented and tested
-against mruby 4.0.0: scalars, control flow, methods, blocks, classes, modules,
+against mruby 4.1.1: scalars, control flow, methods, blocks, classes, modules,
 inheritance, `super`, instance/class variables, constants, keyword arguments,
 splats, lambdas, multiple assignment, exceptions, pattern matching, debug
-information, and `raise`.
+information, `defined?`, `it`, and `raise`.
 
-Against the **mruby 4.0.0 tag** with the **default `mrbc`** as the reference,
-**153 of 153 files compile and 106 of 106 runnable files behave identically**.
-Against the local development tree (3,011 commits after 4.0.0), 234 of 237
-files compile and 148 of 160 runnable files agree; the remaining output
-differences are cases where default `mrbc`'s optimized opcodes cause the
-reference binary to fail assertions that `go-mrbc` passes. See
-[Compatibility report](docs/compatibility-report.md). CI builds mruby 4.0.0
-from the tag and runs both parity harnesses with `-fail`.
+Against the **mruby 4.1.1 tag** with the **default `mrbc`** as the reference,
+**204 of 204 files compile and 135 of 135 runnable files behave identically**
+(the vendored Prism submodule under `mrbgems/mruby-compiler/lib/prism` is
+excluded from the scan). The reference `mrbc` 4.1.1 compiler itself has a few
+documented edge-case bugs that `go-mrbc` does not reproduce; see
+[Compatibility report](docs/compatibility-report.md). CI builds mruby 4.1.1
+from the tag (with its Prism submodule) and runs both parity harnesses with
+`-fail`.
 
 | Component | Status |
 | --- | --- |
@@ -86,8 +86,10 @@ from the tag and runs both parity harnesses with `-fail`.
 | `alias` / `undef` | Implemented |
 | Pattern matching (array rest, find, alternation, hash) | Implemented |
 | Debug information (`-g`, LVAR/DBG) | Implemented |
+| `defined?` (static and runtime helper forms) | Implemented |
+| Implicit `it` block parameter | Implemented |
 | Error compatibility and randomized differential tests | Implemented |
-| Regex literals (runtime gem required) | Compiled |
+| Regex literals and match globals (`mruby-regexp`) | Implemented |
 | Peephole optimizer | Not planned initially |
 
 See [Compatibility](docs/compatibility.md) for the exact supported subset and
@@ -95,7 +97,7 @@ known limitations.
 
 ## Goals
 
-- Compile a practical subset of Ruby to bytecode accepted by mruby 4.0.0.
+- Compile a practical subset of Ruby to bytecode accepted by mruby 4.1.1.
 - Keep the compiler pipeline pure Go. The only external dependency is the
   Prism parser, which is shipped as WebAssembly and runs without cgo.
 - Prioritize **behavioral compatibility** with `mrbc` over byte-for-byte
@@ -106,7 +108,7 @@ known limitations.
 ## Non-goals
 
 - Reimplementing the mruby VM in this repository.
-- Bytecode compatibility with mruby 3.x (the target is mruby 4.0.0 only).
+- Bytecode compatibility with mruby 3.x (the target is mruby 4.1.1 only).
 - Implementing every Ruby feature. Unsupported syntax is rejected with a
   clear, located compile error instead of being silently miscompiled.
 - Compile-time `eval` / `load` / `require` support.
@@ -114,14 +116,17 @@ known limitations.
 ## Requirements
 
 - Go 1.24 or newer
-- mruby 4.0.0 (`mrbc` and `mruby`) for the differential test suite
+- mruby 4.1.1 (`mrbc` and `mruby`) for the differential test suite
   (optional for building the compiler itself)
 
 The test suite looks for `mruby` and `mrbc` on `PATH`. With rbenv:
 
 ```sh
-export RBENV_VERSION=mruby-4.0.0
+export RBENV_VERSION=mruby-4.1.1
 ```
+
+Building mruby 4.1.1 from a checkout requires its Prism submodule
+(`git submodule update --init --depth 1`).
 
 ## Install
 
@@ -144,7 +149,7 @@ go build -o gomrbc ./cmd/gomrbc
 ./gomrbc -o hello.mrb examples/hello.rb
 
 # Run it with the official mruby VM
-RBENV_VERSION=mruby-4.0.0 mruby hello.mrb
+RBENV_VERSION=mruby-4.1.1 mruby hello.mrb
 
 # Syntax check only
 ./gomrbc -c examples/hello.rb
@@ -268,7 +273,7 @@ Ruby source
     -> bytecode.Irep
     -> RITE writer
     -> .mrb
-    -> go-mrbvm or mruby 4.0.0
+    -> go-mrbvm or mruby 4.1.1
 ```
 
 See [docs/architecture.md](docs/architecture.md) for details.
@@ -300,7 +305,7 @@ make compat    # compile-parity check against mruby's test tree
 make runtime   # runtime-parity check against mruby's test tree
 ```
 
-Conformance tests require mruby 4.0.0 and `mrbc` on `PATH`; see
+Conformance tests require mruby 4.1.1 and `mrbc` on `PATH`; see
 [Testing](docs/testing.md). The corpus itself lives in
 `conformance/testdata/conformance/` and is embedded by the `conformance`
 package so that `go-mrbvm` runs the same cases.

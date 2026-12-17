@@ -1,8 +1,13 @@
 # Testing
 
-The test strategy is built around the official mruby 4.0.0 implementation as
+The test strategy is built around the official mruby 4.1.1 implementation as
 the oracle. A compiled program is only considered correct if it behaves the
 same as the same program compiled by `mrbc`.
+
+Note that `mruby` 4.1.1's `mrbc --version` reports the RITE format and Prism
+version (`RITE0400 ... Parser: Prism-1.9.0`) rather than a mruby release
+number, so the test helpers check those tokens for `mrbc` and `mruby 4.1` for
+`mruby -v`.
 
 ## Layers
 
@@ -11,7 +16,7 @@ same as the same program compiled by `mrbc`.
 2. **Frontend tests** verify that Prism nodes are lowered to the expected IR
    and that unsupported nodes produce located errors.
 3. **Conformance tests** compile Ruby programs with both `mrbc` and `gomrbc`,
-   run both binaries on mruby 4.0.0, and compare stdout, stderr, and exit
+   run both binaries on mruby 4.1.1, and compare stdout, stderr, and exit
    status.
 4. **Disassembly comparisons** are used during development to inspect the
    generated instruction sequence. Exact equality with `mrbc -v` is not
@@ -22,7 +27,7 @@ same as the same program compiled by `mrbc`.
 Tests look for `mruby` and `mrbc` on `PATH`. When using rbenv, pin the version:
 
 ```sh
-export RBENV_VERSION=mruby-4.0.0
+export RBENV_VERSION=mruby-4.1.1
 ```
 
 The `toolchain` package centralizes this lookup. Conformance tests are skipped
@@ -54,7 +59,7 @@ implementations can be checked against the same behavior.
 reports files that `mrbc` accepts but `go-mrbc` rejects, grouped by reason.
 
 ```sh
-export RBENV_VERSION=mruby-4.0.0
+export RBENV_VERSION=mruby-4.1.1
 go run ./cmd/compat -fail mruby/test mruby/mrbgems
 ```
 
@@ -73,7 +78,7 @@ compared by their partial output; when both implementations time out at the
 same point, that counts as a match.
 
 ```sh
-export RBENV_VERSION=mruby-4.0.0
+export RBENV_VERSION=mruby-4.1.1
 go run ./cmd/runtimecompat -fail mruby/test/t mruby/mrbgems
 ```
 
@@ -83,14 +88,21 @@ mismatches. The wrapper supplies `t_print` and appends a deterministic summary
 line, so the test files can run under a plain `mruby` binary instead of
 `mrbtest`.
 
-For the primary 4.0.0 measurement, point both harnesses at a 4.0.0 worktree:
+For the primary 4.1.1 measurement, point both harnesses at a 4.1.1 checkout
+with its Prism submodule initialized:
 
 ```sh
-git -C mruby worktree add /tmp/mruby-4.0.0 4.0.0
-go run ./cmd/compat -fail /tmp/mruby-4.0.0/test /tmp/mruby-4.0.0/mrbgems
-go run ./cmd/runtimecompat -fail -assert /tmp/mruby-4.0.0/test/assert.rb \
-  /tmp/mruby-4.0.0/test/t /tmp/mruby-4.0.0/mrbgems
+git -C mruby worktree add /tmp/mruby-4.1.1 4.1.1
+git -C /tmp/mruby-4.1.1 submodule update --init --depth 1
+(cd /tmp/mruby-4.1.1 && RBENV_VERSION=4.0.7 rake)
+go run ./cmd/compat -fail /tmp/mruby-4.1.1/test /tmp/mruby-4.1.1/mrbgems
+go run ./cmd/runtimecompat -fail -assert /tmp/mruby-4.1.1/test/assert.rb \
+  /tmp/mruby-4.1.1/test/t /tmp/mruby-4.1.1/mrbgems
 ```
+
+Both harnesses exclude the vendored Prism subtree at
+`mrbgems/mruby-compiler/lib/prism` from the scan. The compatibility report
+records the resulting counts (204 compile matches, 135 runtime matches).
 
 ## Running
 
@@ -120,8 +132,8 @@ and checks that:
 - the `gomrbc` diagnostic names the source file and includes a
   `line:column` location.
 
-The exact wording is not compared, because Prism and mruby's parser produce
-different messages.
+The exact wording is not compared, because the compilers' Prism diagnostics
+and code-generator messages can differ.
 
 ## Randomized differential testing
 
@@ -162,14 +174,14 @@ with defined behavior; it is not a general Ruby fuzzer.
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` pins mruby to the **4.0.0 tag**:
+`.github/workflows/ci.yml` pins mruby to the **4.1.1 tag**:
 
 - checks out the repository and sets up Go;
-- clones and builds mruby 4.0.0 with `rake`;
+- clones mruby 4.1.1 with its Prism submodule and builds it with `rake`;
 - runs `go vet ./...` and `go test ./...`;
-- runs `cmd/compat -fail` and `cmd/runtimecompat -fail` against the 4.0.0
+- runs `cmd/compat -fail` and `cmd/runtimecompat -fail` against the 4.1.1
   test tree.
 
 The two harnesses exit non-zero on any compile gap or runtime mismatch. The
-4.0.0 snapshot currently has 153/153 compile matches and 106/106 runtime
-matches, so the job is strict rather than advisory.
+4.1.1 snapshot currently has 204/204 compile matches and 135/135 runtime
+matches (vendored Prism excluded), so the job is strict rather than advisory.

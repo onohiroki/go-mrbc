@@ -6,11 +6,11 @@
 
 ## 1. 目的
 
-- mruby の `mrbc` を Go で再実装し、Ruby サブセットを mruby 4.0.0 の
+- mruby の `mrbc` を Go で再実装し、Ruby サブセットを mruby 4.1.1 の
   RITE 04.00 バイトコードにコンパイルする。
 - パーサには [go-ruby-prism](https://github.com/danielgatis/go-ruby-prism)
   を使う。Prism は WebAssembly で動くため cgo は不要。パーサ以外は pure Go。
-- 生成した `.mrb` は本家 mruby 4.0.0 の VM で実行できること。
+- 生成した `.mrb` は本家 mruby 4.1.1 の VM で実行できること。
 - 最終的には、Go 製ツールのマクロ言語として mruby を埋め込めるようにする。
 - pure Go の mruby VM は別プロジェクトとして並行開発する。本リポジトリには
   VM を含めない。
@@ -21,7 +21,7 @@
 | --- | --- |
 | 受け入れ基準 | 動作一致（stdout / stderr / 終了コード）。バイト一致は目指さない |
 | 例外 | 初期は `raise` のみ。M3 で `begin/rescue/ensure` まで実装済み |
-| ターゲット | mruby 4.0.0 固定（RITE 04.00） |
+| ターゲット | mruby 4.1.1 固定（RITE 04.00） |
 | モジュール | `github.com/onohiroki/go-mrbc` |
 | CLI | `gomrbc` |
 | VM | pure Go 実装は別プロジェクト。`bytecode` パッケージと適合コーパスを共有 |
@@ -55,7 +55,7 @@ bytecode.DumpBinary (RITE 04.00)
 .mrb
     │
     ▼
-本家 mruby 4.0.0 VM
+本家 mruby 4.1.1 VM
 ```
 
 ### 3.1 自前 IR を挟む理由
@@ -115,7 +115,7 @@ go-mrbc/
 
 コード生成より先に、手書きの IREP を `mruby` で実行して疎通させる。
 
-- RITE ヘッダ（`RITE` + `0400` + size + `MATZ` + `0000`）
+- RITE ヘッダ（`RITE` + `0400` + size + `HSMK` + `0000`）
 - `IREP` セクション、`END` フッタ
 - irep record:
   - record size / `nlocals` / `nregs` / `rlen`
@@ -254,7 +254,9 @@ noblock:1 req:5 opt:5 rest:1 post:5 key:5 kdict:1 block:1
 - `retry` / `redo`（実装済み）
 - パターンマッチング `case/in`（値・変数・配列・hash まで実装済み）
 - `alias` / `undef`（実装済み）
-- `defined?`、safe navigation `&.`（実装済み）
+- `defined?`（静的判定と 4.1.1 の `__defined_*` private helper 呼び出し）、
+  safe navigation `&.` と複合代入の短絡（実装済み）
+- `it` 暗黙ブロック引数、末尾カンマによる無名 rest ブロック引数（実装済み）
 - `__FILE__` / `__LINE__` / `__ENCODING__`、特殊変数（実装済み）
 - `-g`（DBG）、LVAR（実装済み）
 
@@ -291,7 +293,7 @@ noblock:1 req:5 opt:5 rest:1 post:5 key:5 kdict:1 block:1
    - `EXT1` / `EXT2` / `EXT3`
 2. **差分実行テスト（主力）**
    - フィクスチャ `.rb` を `mrbc` と `gomrbc` でコンパイル
-   - それぞれを mruby 4.0.0 で実行し、stdout / stderr / 終了コードを比較
+   - それぞれを mruby 4.1.1 で実行し、stdout / stderr / 終了コードを比較
    - デフォルトの `mrbc` を参照に使う
 3. **逆アセンブル比較**
    - 自前 `--verbose` と `mrbc -v` を並べる
@@ -303,15 +305,15 @@ noblock:1 req:5 opt:5 rest:1 post:5 key:5 kdict:1 block:1
    - サブセット内の小さなプログラムを生成し、両方で実行して比較
    - 生成器は式・文・メソッド・ブロック程度から始める
 6. **CI**
-   - mruby 4.0.0 を固定で用意
-   - ローカルでは `RBENV_VERSION=mruby-4.0.0` を考慮
+   - mruby 4.1.1 を固定で用意
+   - ローカルでは `RBENV_VERSION=mruby-4.1.1` を考慮
    - mruby が無い環境では該当テストを skip（CI では必須）
 
 受け入れコマンドの例:
 
 ```sh
 gomrbc -o /tmp/basic.mrb conformance/testdata/conformance/basic/main.rb
-RBENV_VERSION=mruby-4.0.0 mruby /tmp/basic.mrb
+RBENV_VERSION=mruby-4.1.1 mruby /tmp/basic.mrb
 ```
 
 ## 10. マイルストーン
@@ -327,7 +329,7 @@ RBENV_VERSION=mruby-4.0.0 mruby /tmp/basic.mrb
 | M5 | mruby 付属テストによるコンパイル一致ハーネスと構文ギャップの解消 | 継続 |
 | M6 | 実行時一致ハーネスと、そこで見つかったコード生成の修正 | 継続 |
 | M7 | 残りのパターン・制御構文・引数まわりの構文 | 継続 |
-| M8 | エラー互換・ランダム差分テスト・4.0.0 固定 CI | 継続 |
+| M8 | エラー互換・ランダム差分テスト・4.1.1 固定 CI | 継続 |
 
 M1 完了時点で「手続き型＋ブロック＋配列/ハッシュ」のマクロ言語として
 実用になる。M2 でクラスベースの DSL も書けるようになる。
@@ -342,7 +344,7 @@ M1 完了時点で「手続き型＋ブロック＋配列/ハッシュ」のマ�
 | レジスタ不足・`nregs` の誤り | `nregs = max(cursp)` を不変条件にし、デバッグ時に assert する |
 | ブロック内 `break` / `return` / ensure の巻き戻し | M1 / M2 では制限付きでエラーにし、M3 で完全対応する |
 | `mrbc` とのバイト差 | 最初からバイト一致を目指さない。動作一致を基準にする |
-| mruby のバージョン差 | 4.0.0 固定。RITE バージョンと opcode テーブルをリポジトリに固定する |
+| mruby のバージョン差 | 4.1.1 固定。RITE バージョンと opcode テーブルをリポジトリに固定する |
 | Prism / WASM 依存 | バージョンを `go.mod` で固定。パーサは使い回す |
 | 未対応構文の誤コンパイル | ホワイトリスト方式。未知ノードは必ずエラーにする |
 
@@ -351,7 +353,7 @@ M1 完了時点で「手続き型＋ブロック＋配列/ハッシュ」のマ�
 - VM 側は `github.com/onohiroki/go-mrbc/bytecode` を import し、
   RITE reader と decoder を共有する。
 - コンパイラの適合コーパスを VM の適合テストに再利用する。
-- コンパイラは VM に依存しない。常に本家 mruby 4.0.0 を正解とする。
+- コンパイラは VM に依存しない。常に本家 mruby 4.1.1 を正解とする。
 - VM の進捗に応じて、同じ `.mrb` を「C mruby」と「Go VM」の両方で
   実行して比較する三者差分テストを追加できる。
 - `bytecode` パッケージは、将来 `go-mruby-bytecode` として独立モジュールに
@@ -379,7 +381,8 @@ M1 完了時点で「手続き型＋ブロック＋配列/ハッシュ」のマ�
   - 引数転送 `...`（先頭の明示引数を含む）、番号付きブロック引数 `_1`
   - `break`/`next`（while/until、ブロック、lambda）
   - `begin/rescue/ensure/else`、catch handler、`retry`、`redo`
-  - `def f(&nil)`（mruby の noblock aspec）
+  - `def f(&nil)`（mruby の noblock aspec。4.1.1 の参照パーサは拒否するため
+    go-mrbc の拡張として維持）
   - `rescue *ERRORS`（splat rescue class）
   - `alias` / `undef`
   - DBG / LVAR（`-g` で行番号、デフォルトでローカル変数名）
@@ -401,35 +404,30 @@ M1 完了時点で「手続き型＋ブロック＋配列/ハッシュ」のマ�
   - 多重代入（ローカル・グローバル・ivars・定数・index・属性・splat・ネスト）
   - `for` ループ（分割代入ターゲットと、本体内のネストブロックからの
   ローカル捕捉を含む）
-  - 正規表現リテラル（`Regexp.compile` 呼び出しに変換。実行には
-    ターゲット VM の `mruby-regexp` が必要）
+  - 正規表現リテラルとマッチグローバル（`Regexp.compile` 呼び出しと
+    `$~` + private helper 呼び出しに変換。4.1.1 のデフォルト gembox には
+    `mruby-regexp` が含まれる）
   - 演算子・インデックスの専用 opcode（`ADD` / `ADDI` / `ADDILV` /
     `SUB` / `SUBI` / `SUBILV` / `MUL` / `DIV` / `EQ` / `LT` / `LE` /
     `GT` / `GE` / `GETIDX` / `GETIDX0` / `SETIDX` / `SEND0` / `SSEND0`）
     と、代入先への直接コンパイルによる MOVE 削減
 - `mrbc` パッケージと `gomrbc` CLI
-- 差分実行テスト（デフォルト `mrbc` と mruby 4.0.0 をオラクルに使用）
+- 差分実行テスト（デフォルト `mrbc` と mruby 4.1.1 をオラクルに使用）
 - 適合コーパス `conformance/testdata/conformance/`
-- コンパイル一致ハーネス `cmd/compat`（mruby の `test/` と `mrbgems/` を走査）
-  - mruby 4.0.0 タグ: 153 ファイル中、両方成功 153（ギャップ 0）
-  - 開発ツリー（`4.0.0-3011-gdbab56510`）: 237 ファイル中、
-    両方成功 234、`go-mrbc` のみ成功 1、両方失敗 2
+- コンパイル一致ハーネス `cmd/compat`（mruby の `test/` と `mrbgems/` を走査。
+  vendored な `mrbgems/mruby-compiler/lib/prism` は除外）
+  - mruby 4.1.1 タグ: 204 ファイル中、両方成功 204（ギャップ 0）
 - 実行時一致ハーネス `cmd/runtimecompat`（`assert.rb` を前置して実行）
-  - mruby 4.0.0 タグ: 実行可能 106 ファイル中、一致 106（デフォルト `mrbc`）
-  - 開発ツリー（`4.0.0-3011-gdbab56510`）: 実行可能 160 ファイル中、
-    一致 155、出力差 2、参照コンパイル不可 1、両方コンパイル不可 2
-  - 共有 conformance は NaN の自己等価を表明しない。参照 4.0.0 の
-    `OP_EQ` は NaN 同士を `true` にするが、開発ツリーと CRuby は `false`
-    であり、go-mrbvm は後者に従う
-  - 残る出力差 2 は参照 `mrbc` 4.0.0 バイナリ側の既知の不具合で、
-    go-mrbc は CRuby と一致する（開発ツリーでは修正済み）
-    - `literals.rb` の #2557: 参照は `q + -5` を `SUBI 5` に畳み、
-      `+` ではなく `-` を呼ぶ。go-mrbc は負の即値を畳まないため
-      `+` に -5 を渡す（mruby commits `b4f645050`, `9f66fb063`）
-    - `exception.rb` の "next inside rescue continues the loop":
-      参照は rescue 内の `next` がループを継続せず assert ブロックを
-      抜けるコードを生成する。go-mrbc はループを継続して 300 を返す
-      （mruby commit `c4627a60f`）
+  - mruby 4.1.1 タグ: 実行可能 135 ファイル中、一致 135（デフォルト `mrbc`）
+  - 参照 `mrbc` 4.1.1 側の既知の不具合・制限は共有 conformance から外し、
+    `mrbc/reference_bug_test.go` で go-mrbc の CRuby 準拠を直接確認する:
+    safe navigation 複合代入の nil 経路、`def f(...); super(...); end`、
+    括弧付きネストパターン、`&nil`、`shareable_constant_value`
+  - 4.1.1 で修正された 4.0.0 参照の不具合（#2557 の負の即値畳み込み、
+    rescue 内 `next`）は回帰テストとして保持
+  - 4.1.1 で変更された float/sprintf の期待値、`lcm` オーバーフローの
+    `RangeError`（`numeric_edges` の `reference_divergence.txt` を削除）、
+    NaN 自己等価（`false`）を conformance に反映
 - M8 で追加した検証:
   - `TestErrorCompatibility`: 不正プログラムの終了コードと位置付き診断を比較
   - `TestRandomizedDifferential`: 固定シードで生成したプログラムを両コンパイラで
@@ -438,10 +436,10 @@ M1 完了時点で「手続き型＋ブロック＋配列/ハッシュ」のマ�
     `next`/`break`、複数代入、パターンマッチ、`rescue`/`ensure`、
     クラス/ivars を生成し、CI では 200 回実行する
   - `TestReferenceNegativeImmediateOperatorOverrideBug` /
-    `TestReferenceNextInsideRescueBug`: 上記の参照 mrbc 4.0.0 の
-    既知の不具合に対して、go-mrbc が CRuby と同じ結果になることを確認
-  - `.github/workflows/ci.yml`: mruby 4.0.0 をビルドし、`compat -fail` と
-    `runtimecompat -fail` を実行
+    `TestReferenceNextInsideRescueBug` ほか: 参照 mrbc の既知の不具合に
+    対して、go-mrbc が CRuby と同じ結果になることを確認
+  - `.github/workflows/ci.yml`: mruby 4.1.1 を Prism サブモジュール込みで
+    ビルドし、`compat -fail` と `runtimecompat -fail` を実行
 - M6 で修正したコード生成の不具合:
   - クラス/モジュール式の値（本文の最後の式を返す）
   - `class ::C` の外側スコープ（`OCLASS`）
@@ -462,14 +460,19 @@ M1 完了時点で「手続き型＋ブロック＋配列/ハッシュ」のマ�
 
 - `yield` はメソッド本体と、そのメソッド内のブロック/lambda から利用可能。
   クラス本体からの `yield` はエラー
-- `it` 暗黙ブロック引数は未対応（`_1` は対応）。mruby 4.0 自身も
-  `it` を未定義メソッド呼び出しとしてコンパイルするため、実行時にも動かない
-- グローバル変数の `alias` は未対応（mruby 4.0 のパーサも拒否する）
-- 述語なしの `case/in`（`case; in ...`）は未対応（mruby 4.0 のパーサも拒否する）
+- `it` 暗黙ブロック引数は 4.1.1 追従で対応済み
+- `&nil` は go-mrbc の拡張として対応（4.1.1 の参照パーサは拒否する）
+- グローバル変数の `alias` は未対応（mruby 4.1 のコンパイラも未実装として拒否する）
+- 述語なしの `case/in`（`case; in ...`）は未対応（mruby 4.1 のパーサも拒否する）
 - 動的な定数名・動的定数パスへの複合代入は未対応
   （リテラルの定数パスは対応）
-- 正規表現リテラルはコンパイルできるが、実行には `mruby-regexp` が必要
+- エンコーディングおよび `shareable_constant_value` マジックコメントは未対応
+  （後者は参照 mrbc 4.1.1 も未実装として拒否する）
+- 正規表現リテラルとマッチグローバルは 4.1.1 のデフォルト gembox で利用可能
+  （最小構成では `mruby-regexp` を明示的に追加する必要がある）
 - 任意精度整数リテラルはコンパイルできるが、実行には `mruby-bigint` が必要
+- `defined?` の実行時 helper を使うバイトコードは mruby 4.1.1 VM が前提
+  （4.0.0 VM では動かない）
 
 ### 次の作業
 

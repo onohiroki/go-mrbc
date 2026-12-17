@@ -1,4 +1,4 @@
-// Package bytecode implements the mruby 4.0.0 bytecode model and the RITE
+// Package bytecode implements the mruby 4.1.1 bytecode model and the RITE
 // 04.00 container format.
 //
 // The package is the shared contract between go-mrbc and other tools such as a

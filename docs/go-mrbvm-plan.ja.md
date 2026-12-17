@@ -8,7 +8,7 @@
 
 ## 目的
 
-- `github.com/onohiroki/go-mrbvm` として、pure Go の mruby 4.0.0 VM を実装する。
+- `github.com/onohiroki/go-mrbvm` として、pure Go の mruby 4.1.1 VM を実装する。
 - `go-mrbc` が生成する RITE 04.00 と、本家 `mrbc` が生成する RITE 04.00 を実行する。
 - Go ツールのマクロ言語として埋め込めるホスト API を提供する。
 - `gomruby`（mruby 相当）と `gomirb`（mirb 相当）を提供する。
@@ -100,7 +100,7 @@ type Func func(ctx context.Context, s *State, self Value, args []Value, block Va
 - RITE ローダーのファズテスト
 - ランダム差分テスト
 - GC / Fiber / サンドボックスのストレステスト
-- C mruby 4.0.0 とのベンチマーク
+- C mruby 4.1.1 とのベンチマーク
 
 ## マイルストーン
 
@@ -114,7 +114,7 @@ type Func func(ctx context.Context, s *State, self Value, args []Value, block Va
 
 ## ChibiRuby から学ぶこと
 
-- pure managed language でも mruby 4.0 の公式テストを通せる
+- pure managed language でも mruby 4.1 の公式テストを通せる
 - 全 opcode の実装が必須
 - ホスト API の使い勝手が重要
   （DefineClass/DefineMethod/Send/Raise/値変換）
@@ -143,7 +143,7 @@ pure Go を維持する。ChibiRuby は MIT ライセンスなので、コード
 ## 最初の完了条件
 
 - `gomruby` が `go-mrbc` の適合コーパスを実行できる
-- mruby 4.0.0 のコアテスト subset を通る
+- mruby 4.1.1 のコアテスト subset を通る
 - Go 関数・クラスを登録して mruby から呼べる
 - `gomirb` が複数行入力と preload に対応
 - 命令数・時間・深さのサンドボックス制限が動く

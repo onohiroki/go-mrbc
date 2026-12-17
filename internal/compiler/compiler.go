@@ -7,7 +7,7 @@ import (
 	"github.com/onohiroki/go-mrbc/internal/frontend"
 )
 
-// Compiler lowers the internal IR to mruby 4.0.0 bytecode.
+// Compiler lowers the internal IR to mruby 4.1.1 bytecode.
 type Compiler struct {
 	source       *frontend.Source
 	err          error
@@ -228,8 +228,9 @@ func (c *Compiler) compileStmt(s *scope, expr frontend.Expr) {
 	case *frontend.NilLiteral, *frontend.TrueLiteral, *frontend.FalseLiteral,
 		*frontend.IntegerLiteral, *frontend.FloatLiteral, *frontend.BigIntLiteral,
 		*frontend.StringLiteral, *frontend.SymbolLiteral,
-		*frontend.LocalRead, *frontend.SelfExpr:
-		// Literals and local reads have no side effects.
+		*frontend.LocalRead, *frontend.ItRead, *frontend.SelfExpr,
+		*frontend.DefinedExpr:
+		// Literals, local reads, and defined? have no side effects.
 		return
 	case *frontend.LocalWrite:
 		c.compileLocalWrite(s, e, 0, false)

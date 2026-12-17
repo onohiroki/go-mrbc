@@ -5,7 +5,7 @@ go-mrbc is licensed under the MIT License. See LICENSE.
 
 This product includes knowledge derived from the mruby project. The RITE
 binary format, opcode definitions, argument specifications, and bytecode
-semantics implemented by this project follow mruby 4.0.0.
+semantics implemented by this project follow mruby 4.1.1.
 
 Third-party components used by the compiler:
 

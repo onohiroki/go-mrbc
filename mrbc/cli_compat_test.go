@@ -19,8 +19,8 @@ func TestCLIOptionCompatibility(t *testing.T) {
 	if err != nil {
 		t.Skip("mrbc not found in PATH")
 	}
-	if err := toolchain.RequireVersion(mrbcPath, []string{"--version"}, "4.0"); err != nil {
-		t.Skipf("mrbc 4.0.0 is required: %v", err)
+	if err := toolchain.RequireVersion(mrbcPath, []string{"--version"}, "Prism-1.9.0"); err != nil {
+		t.Skipf("mrbc for mruby 4.1.1 is required: %v", err)
 	}
 	gomrbc := buildGomrbc(t)
 	dir := t.TempDir()
@@ -52,7 +52,7 @@ func TestCLIOptionCompatibility(t *testing.T) {
 		if ref.exit != 0 || ours.exit != 0 {
 			t.Fatalf("exit: mrbc=%d gomrbc=%d", ref.exit, ours.exit)
 		}
-		if !strings.Contains(ours.stdout, "4.0") {
+		if !strings.Contains(ours.stdout, "4.1.1") {
 			t.Fatalf("gomrbc version = %q", ours.stdout)
 		}
 	})

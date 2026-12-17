@@ -43,8 +43,8 @@ puts nil == false
 puts true == true
 puts false == false
 
-# NaN self-equality differs between mruby 4.0.0 and CRuby, so the shared
-# corpus does not assert it. See docs/compatibility-report.md.
+# NaN self-equality is intentionally not asserted in the shared corpus.
+# See docs/compatibility-report.md.
 inf = 1.0 / 0.0
 puts inf == inf
 puts inf < 0.0

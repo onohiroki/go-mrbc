@@ -11,7 +11,7 @@ const (
 	binaryIdentifier = "RITE"
 	binaryMajor      = "04"
 	binaryMinor      = "00"
-	compilerName     = "MATZ"
+	compilerName     = "HSMK"
 	compilerVersion  = "0000"
 
 	riteVersion = "0400"

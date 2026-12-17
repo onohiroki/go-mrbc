@@ -61,8 +61,14 @@ func (c *Compiler) compileExpr(s *scope, expr frontend.Expr, dst int) {
 			}
 			s.emit(bytecode.OpGETUPVAR, uint32(dst), uint32(slot), uint32(level))
 		}
+	case *frontend.ItRead:
+		s.emitMove(dst, 1)
 	case *frontend.LocalWrite:
 		c.compileLocalWrite(s, e, dst, true)
+	case *frontend.DefinedExpr:
+		c.compileDefined(s, e, dst)
+	case *frontend.CallOpAssign:
+		c.compileCallOpAssign(s, e, dst)
 
 	case *frontend.GlobalRead:
 		if !c.compileRegexpGlobalRead(s, e.Name, dst) {
@@ -307,6 +313,113 @@ func (c *Compiler) compileExpr(s *scope, expr frontend.Expr, dst int) {
 	default:
 		c.failExpr(expr, "compiler: unsupported IR node %T", expr)
 	}
+}
+
+// compileDefined emits the result of a `defined?` expression without ever
+// evaluating its operand. Runtime helper calls use the private Kernel methods
+// added in mruby 4.1.
+func (c *Compiler) compileDefined(s *scope, e *frontend.DefinedExpr, dst int) {
+	if e.Static != "" {
+		s.emit(bytecode.OpSTRING, uint32(dst), uint32(s.irep.PoolIndex(bytecode.StringEntry(e.Static))))
+		return
+	}
+	if e.Helper == "" {
+		s.emit(bytecode.OpLOADNIL, uint32(dst))
+		return
+	}
+	argc := len(e.Symbols)
+	base := s.alloc(1 + argc + 1)
+	s.emit(bytecode.OpLOADSELF, uint32(base))
+	for i, name := range e.Symbols {
+		s.emit(bytecode.OpLOADSYM, uint32(base+1+i), s.sym(name))
+	}
+	s.emit(bytecode.OpLOADNIL, uint32(base+1+argc))
+	if argc == 0 {
+		s.emit(bytecode.OpSSEND0, uint32(base), s.sym(e.Helper))
+	} else {
+		s.emit(bytecode.OpSSEND, uint32(base), s.sym(e.Helper), uint32(argc))
+	}
+	s.emitMove(dst, base)
+}
+
+// compileCallOpAssign compiles operator assignment through an attribute or
+// method call (`obj.x += v`, `obj.x ||= v`, `obj.x &&= v`, and their
+// safe-navigation forms). The receiver is evaluated once; a safe-navigation
+// assignment short-circuits to nil without evaluating the RHS or touching the
+// read/write methods.
+func (c *Compiler) compileCallOpAssign(s *scope, e *frontend.CallOpAssign, dst int) {
+	sp0 := s.sp
+	receiver := s.alloc(1)
+	c.compileExpr(s, e.Receiver, receiver)
+	if c.err != nil {
+		return
+	}
+
+	var skip label
+	if e.SafeNavigation {
+		skip = s.asm.newLabel()
+		s.asm.jmpIf(bytecode.OpJMPNIL, receiver, skip)
+	}
+	s.sp = receiver + 1
+
+	if e.Operator == "||" || e.Operator == "&&" {
+		base := s.alloc(1)
+		s.emitMove(base, receiver)
+		s.emit(bytecode.OpSEND0, uint32(base), s.sym(e.ReadName))
+
+		shortCircuit := s.asm.newLabel()
+		end := s.asm.newLabel()
+		branch := bytecode.OpJMPIF
+		if e.Operator == "&&" {
+			branch = bytecode.OpJMPNOT
+		}
+		s.asm.jmpIf(branch, base, shortCircuit)
+
+		s.alloc(1) // RHS value sits at base+1, next to the receiver
+		c.compileExpr(s, e.Value, base+1)
+		s.emitMove(base, receiver)
+		s.emit(bytecode.OpSEND, uint32(base), s.sym(e.WriteName), 1)
+		s.emitMove(dst, base+1)
+		s.asm.jmp(end)
+
+		s.asm.bind(shortCircuit)
+		s.emitMove(dst, base)
+		s.asm.jmp(end)
+
+		if e.SafeNavigation {
+			s.asm.bind(skip)
+			s.emit(bytecode.OpLOADNIL, uint32(dst))
+		}
+		s.asm.bind(end)
+		s.sp = sp0
+		return
+	}
+
+	base := s.alloc(2)
+	s.emitMove(base, receiver)
+	s.emit(bytecode.OpSEND0, uint32(base), s.sym(e.ReadName))
+	s.setSP(base + 2)
+	c.compileExpr(s, e.Value, base+1)
+	if op, ok := arithOpcode(e.Operator); ok {
+		s.emit(op, uint32(base))
+	} else {
+		s.emit(bytecode.OpSEND, uint32(base), s.sym(e.Operator), 1)
+	}
+
+	writeBase := s.alloc(2)
+	s.emitMove(writeBase, receiver)
+	s.emitMove(writeBase+1, base)
+	s.emit(bytecode.OpSEND, uint32(writeBase), s.sym(e.WriteName), 1)
+	s.emitMove(dst, base)
+
+	if e.SafeNavigation {
+		end := s.asm.newLabel()
+		s.asm.jmp(end)
+		s.asm.bind(skip)
+		s.emit(bytecode.OpLOADNIL, uint32(dst))
+		s.asm.bind(end)
+	}
+	s.sp = sp0
 }
 
 // compileRegexpGlobalRead compiles the match names that read $~ into the

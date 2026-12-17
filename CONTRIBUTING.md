@@ -47,7 +47,7 @@ go vet ./...
 go test ./...
 ```
 
-Compiler changes, when mruby 4.0.0 is available:
+Compiler changes, when mruby 4.1.1 is available:
 
 ```sh
 go run ./cmd/compat -fail mruby/test mruby/mrbgems

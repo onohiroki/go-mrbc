@@ -20,7 +20,7 @@ func TestUnsupportedSyntax(t *testing.T) {
 		src  string
 		want string
 	}{
-		{"it parameter", "[1].map { it * 2 }\n", "the 'it' block parameter"},
+		{"shareable constant magic comment", "# shareable_constant_value: literal\nX = 1\n", "shareable_constant_value"},
 		{"dynamic constant path operator", "self.class::X += 1\n", "dynamic constant paths"},
 		{"global variable alias", "alias $a $b\n", "global variable aliases"},
 		{"BEGIN block", "BEGIN { puts 1 }\n", "PreExecutionNode"},
@@ -71,8 +71,8 @@ func TestCompileRunsOnMruby(t *testing.T) {
 	if err != nil {
 		t.Skip("mruby not found in PATH")
 	}
-	if err := toolchain.RequireVersion(mruby, []string{"-v"}, "mruby 4.0"); err != nil {
-		t.Skipf("mruby 4.0.0 is required: %v", err)
+	if err := toolchain.RequireVersion(mruby, []string{"-v"}, "mruby 4.1"); err != nil {
+		t.Skipf("mruby 4.1.1 is required: %v", err)
 	}
 
 	src := []byte("puts \"compiled\"\n")
@@ -98,8 +98,8 @@ func TestDebugInfoLineNumbers(t *testing.T) {
 	if err != nil {
 		t.Skip("mruby not found in PATH")
 	}
-	if err := toolchain.RequireVersion(mruby, []string{"-v"}, "mruby 4.0"); err != nil {
-		t.Skipf("mruby 4.0.0 is required: %v", err)
+	if err := toolchain.RequireVersion(mruby, []string{"-v"}, "mruby 4.1"); err != nil {
+		t.Skipf("mruby 4.1.1 is required: %v", err)
 	}
 
 	dir := t.TempDir()

@@ -26,8 +26,8 @@ func TestRandomizedDifferential(t *testing.T) {
 	if err != nil {
 		t.Skip("mrbc not found in PATH")
 	}
-	if err := toolchain.RequireVersion(mruby, []string{"-v"}, "mruby 4.0"); err != nil {
-		t.Skipf("mruby 4.0.0 is required: %v", err)
+	if err := toolchain.RequireVersion(mruby, []string{"-v"}, "mruby 4.1"); err != nil {
+		t.Skipf("mruby 4.1.1 is required: %v", err)
 	}
 
 	iterations := 50

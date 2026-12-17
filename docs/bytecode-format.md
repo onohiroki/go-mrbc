@@ -1,6 +1,6 @@
 # Bytecode format
 
-`go-mrbc` emits the mruby **RITE 04.00** binary format used by mruby 4.0.0.
+`go-mrbc` emits the mruby **RITE 04.00** binary format used by mruby 4.1.1.
 This document describes the layout implemented by the `bytecode` package.
 
 All multi-byte integers are **big-endian** unless stated otherwise.
@@ -32,7 +32,7 @@ and the footer. mruby executes binaries without the optional sections.
 | 4 | 2 | major version | `04` |
 | 6 | 2 | minor version | `00` |
 | 8 | 4 | total binary size | uint32 |
-| 12 | 4 | compiler name | `MATZ` |
+| 12 | 4 | compiler name | `HSMK` |
 | 16 | 4 | compiler version | `0000` |
 
 `binary size` is the size of the whole file, including the header and footer.
@@ -152,7 +152,7 @@ The compiler emits one file entry per irep with `start position = 0`. The
 packed map is a sequence of varint pairs `(pc delta, line delta)` starting at
 `pc = 0, line = 0`; values accumulate. mruby resolves a program counter by
 walking the pairs until the accumulated position exceeds the pc. This is the
-format mruby 4.0's `mrb_debug_get_line` reads.
+format mruby 4.1's `mrb_debug_get_line` reads.
 
 ## LVAR section
 
@@ -255,7 +255,9 @@ Method and block ireps end with a return instruction and do not include
 
 ## Version policy
 
-`go-mrbc` targets RITE 04.00 / mruby 4.0.0 exclusively. Version 1.0 of this
-project will not produce or accept RITE 03xx binaries. The version constants
-are centralized in the `bytecode` package so a future target can be added
-deliberately rather than accidentally.
+`go-mrbc` targets RITE 04.00 / mruby 4.1.1 exclusively. The RITE 04.00
+container layout and opcode table are unchanged from mruby 4.0.0 to 4.1.1;
+mruby 4.1.1's Prism-based compiler writes `HSMK` in the compiler-name field.
+Version 1.0 of this project will not produce or accept RITE 03xx binaries. The
+version constants are centralized in the `bytecode` package so a future target
+can be added deliberately rather than accidentally.

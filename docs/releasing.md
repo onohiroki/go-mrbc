@@ -19,7 +19,7 @@ go vet ./...
 go test ./...
 ```
 
-Run the reference suites from a checkout that has mruby 4.0.0 on `PATH`:
+Run the reference suites from a checkout that has mruby 4.1.1 on `PATH`:
 
 ```sh
 # go-mrbc
@@ -126,7 +126,7 @@ Each release should state:
 
 ## Compatibility policy
 
-- RITE 04.00 and mruby 4.0.0 are the fixed target for the current series.
+- RITE 04.00 and mruby 4.1.1 are the fixed target for the current series.
 - A change to opcode semantics requires a compiler commit, a VM commit, and a
   shared conformance case in the same release cycle.
 - A `go-mrbc` release that changes the supported bytecode subset should note

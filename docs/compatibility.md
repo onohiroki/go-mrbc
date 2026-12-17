@@ -3,14 +3,15 @@
 ## Target
 
 - Bytecode format: **RITE 04.00**
-- VM: **mruby 4.0.0**
-- Parser: Prism (Ruby 3.3/3.4 syntax) through go-ruby-prism
-- Reference compiler: default `mrbc` from mruby 4.0.0
+- VM: **mruby 4.1.1**
+- Parser: Prism 1.9.0 through go-ruby-prism v1.3.0
+- Reference compiler: default `mrbc` from mruby 4.1.1
 
 The acceptance criterion is **behavioral compatibility**: a program compiled by
 `go-mrbc` must produce the same observable behavior as the same program
-compiled by `mrbc` when both run on mruby 4.0.0. Output, raised errors, and
-exit status are compared.
+compiled by `mrbc` when both run on mruby 4.1.1. Output, raised errors, and
+exit status are compared. The 4.0.0 VM is not a target: `defined?` bytecode
+calls private Kernel helpers added in 4.1.1.
 
 Byte-for-byte identical `.mrb` output is explicitly not a goal. `go-mrbc` does
 not run a peephole optimizer and compiles many operators as ordinary method
@@ -31,7 +32,7 @@ milestones. Features are enabled as their compiler support lands.
 | Floats | Supported |
 | Strings, symbols, string interpolation | Supported |
 | Interpolated symbols (`:"a#{x}b"`) and xstrings | Supported |
-| Regular expression literals, including interpolation | Compiled (runtime gem required) |
+| Regular expression literals, interpolation, and match globals | Supported (`mruby-regexp` is in the 4.1.1 default gembox) |
 | Arrays, hashes, ranges (including beginless and endless) | Supported |
 | Array and hash splats (`[1, *a]`, `{**h}`) | Supported |
 | `%w` word arrays | Supported |
@@ -47,11 +48,12 @@ milestones. Features are enabled as their compiler support lands.
 | Calls with more than 14 positional arguments | Supported (packed array) |
 | Braceless hashes in argument lists | Supported (keyword hash semantics) |
 | `def` with required, optional, post, rest, and keyword parameters | Supported |
-| mruby `&nil` formal parameter (rejects blocks) | Supported |
+| mruby `&nil` formal parameter (rejects blocks) | Supported (go-mrbc extension; see below) |
 | Destructured parameters (`def f((a, b))`) | Supported |
 | Keyword arguments, splats, and their combinations | Supported |
 | Argument forwarding (`...`) and anonymous block forwarding (`&`) | Supported |
 | Numbered block parameters (`_1`, `_2`, ...) | Supported |
+| Implicit `it` block parameter | Supported |
 | Splat arguments and block arguments (`&blk`) | Supported |
 | Blocks and `yield` (including splatted and keyword arguments) | Supported |
 | `break` / `next` (loops, blocks, lambdas) | Supported |
@@ -60,7 +62,7 @@ milestones. Features are enabled as their compiler support lands.
 | `return` with a single value or multiple values | Supported |
 | `raise` | Supported |
 | Rightward pattern matching (`value => pattern`) | Supported |
-| Pattern-matching predicate (`value in pattern`) | Supported extension |
+| Pattern-matching predicate (`value in pattern`) | Supported |
 | Classes, modules, inheritance, `super` (including from blocks and lambdas) | Supported |
 | Nested classes and `A::B` class definitions | Supported |
 | Class methods, singleton methods, and `class << self` | Supported |
@@ -72,7 +74,7 @@ milestones. Features are enabled as their compiler support lands.
 | `retry` / `redo` | Supported |
 | `alias` / `undef` | Supported |
 | Splat rescue class lists (`rescue *ERRORS`) | Supported |
-| `defined?` | Supported |
+| `defined?` (static and runtime helper forms) | Supported |
 | `__FILE__`, `__LINE__`, `__ENCODING__` | Supported |
 | Debug information (`-g`, LVAR/DBG) | Supported |
 | Pattern matching (value, variable, capture, array, array rest, find, alternation, hash with `**rest`, guard, pin) | Supported |
@@ -89,19 +91,19 @@ The current subset is intentionally conservative:
 - `super` is supported in methods, blocks, and lambdas that are nested inside
   a method. A top-level block or lambda compiles to a runtime
   `NoMethodError`, matching mruby.
-- The `it` implicit block parameter is rejected; numbered parameters (`_1`)
-  are supported. mruby 4.0's own compiler lowers `it` to a method call that is
-  undefined at runtime, so accepting it would not make the program work.
 - `alias` is limited to method names; global-variable aliases are rejected.
-  mruby 4.0's own parser rejects global-variable aliases as well.
-- `case/in` without a subject expression is rejected. mruby 4.0's parser does
+  mruby 4.1's Prism compiler rejects them as not implemented as well.
+- `case/in` without a subject expression is rejected. mruby 4.1's parser does
   not accept it either.
 - Dynamic constant names (`A.const_set(name, x)`) are rejected; constant paths
   must be literal when they are assignment targets.
-- Regular expression literals compile, but executing them requires an mruby
-  build with the `mruby-regexp` mrbgem.
+- Regular expression literals compile, and the default mruby 4.1.1 build
+  includes `mruby-regexp`; minimal custom builds may still omit it.
 - Big integer literals compile, but running them requires an mruby build with
   the `mruby-bigint` mrbgem.
+- `shareable_constant_value` magic comments are rejected, matching mruby
+  4.1.1's reference compiler, which does not implement `ShareableConstantNode`.
+  Encoding magic comments are rejected as unsupported.
 
 These restrictions are checked during compilation and produce
 `file:line:column` errors.
@@ -113,40 +115,34 @@ column. They are never silently ignored.
 
 Current explicit rejections include:
 
-- the `it` implicit block parameter
 - dynamic constant-path operator assignment (`expr::CONST += 1`)
 - `BEGIN` / `END` blocks
 - `eval`, `load`, and `require` (host responsibilities)
-- encoding and magic comments
+- encoding and `shareable_constant_value` magic comments
 - fibers, threads, refinements, and `TracePoint`
 
 ## Runtime parity
 
 `cmd/runtimecompat` runs mruby's own test files through both compilers, using
 the default `mrbc` as the reference. The primary measurement uses the **mruby
-4.0.0 tag**. The 2026-11-20 snapshot covers 106 runnable files:
+4.1.1 tag** (with the vendored Prism submodule excluded). The 2026-12-17
+snapshot covers 135 runnable files:
 
 | Result | Count |
 | --- | --- |
-| Identical stdout/stderr/exit status | 106 |
+| Identical stdout/stderr/exit status | 135 |
 
-For reference, the same check against the local mruby development tree
-(`4.0.0-3011-gdbab56510`, 160 runnable files) reports 148 matches (including 3
-that time out at the same point), 9 output differences, 1 file the reference
-cannot compile, and 2 files neither compiler can compile.
+Compile parity (`cmd/compat`) over the same tree accepts all 204 files.
 
-All 9 output differences are cases where the reference binary fails assertions
-that `go-mrbc` passes. They come from optimized opcodes in default `mrbc` and
-from tests that redefine core operators or inspect optimized behavior. The
-mruby test suite itself expects the behavior `go-mrbc` produces. Examples:
+The reference `mrbc` 4.1.1 compiler has a few edge-case bugs that `go-mrbc`
+does not reproduce. They are kept out of the shared conformance corpus and
+covered by `mrbc/reference_bug_test.go`:
 
-- `Integer#+` and `Float#+` redefined: `go-mrbc` uses `SEND`, so the
-  redefinition is reached; optimized `OP_ADD` may bypass it.
-- `next` inside `rescue` inside a `while` in a block: `go-mrbc` continues the
-  loop; the reference binary returns from the block instead.
-
-The development-tree results are tracked separately because those tests
-include syntax added after the 4.0.0 release.
+- `nil&.x op= v` leaves a stale value in the result register on the nil path.
+- `super(...)` inside a method declared with `...` passes garbage arguments.
+- Parenthesized nested patterns such as `in (1 | 2)` do not match.
+- `&nil` is rejected by the Prism parser (see below).
+- `shareable_constant_value` magic comments are rejected as not implemented.
 
 ## Semantic notes
 
@@ -173,11 +169,12 @@ enforce that policy, so this is a deliberate superset.
 
 ### mruby `&nil`
 
-`def f(&nil)` is mruby-specific syntax that Prism does not accept. The
-compiler rewrites the four-byte `&nil` sequence to a same-length sentinel
-before parsing and marks the parameter as a no-block parameter. The generated
-`ENTER` sets mruby's `noblock` aspec bit, so the VM raises `ArgumentError` when
-a block is passed, matching mruby.
+`def f(&nil)` is mruby-specific syntax that Prism does not accept; mruby
+4.1.1's own Prism-based `mrbc` now rejects it. `go-mrbc` keeps support as a
+documented extension: it rewrites the four-byte `&nil` sequence to a
+same-length sentinel before parsing and marks the parameter as a no-block
+parameter. The generated `ENTER` sets mruby's `noblock` aspec bit, so the
+4.1.1 VM still raises `ArgumentError` when a block is passed.
 
 ### Exceptions
 
@@ -207,19 +204,40 @@ is no `else` clause.
 
 The rightward form (`value => pattern`) returns the value and raises on a
 mismatch. The predicate form (`value in pattern`) returns a boolean and is
-compiled as an extension; mruby 4.0's parser rejects that form, so it is not
-part of the reference-compatible subset.
+supported by mruby 4.1.1 as well. A parenthesized nested pattern such as
+`in (1 | 2)` is lowered to the inner pattern by `go-mrbc`; expression patterns
+in parentheses match with `===` like CRuby.
+
+### `defined?`
+
+`defined?` never evaluates its operand. Operands whose answer is decidable from
+the Prism node kind produce a literal (`"expression"`, `"self"`,
+`"local-variable"`, or `"assignment"`). Runtime-resolved operands call the
+private `Kernel` helpers added in mruby 4.1: `__defined_ivar?`,
+`__defined_const?`, `__defined_const_path?`, `__defined_gvar?`,
+`__defined_cvar?`, `__defined_method?`, `__defined_yield?`, and
+`__defined_super?`. All other operand kinds produce `nil`, matching the
+reference compiler.
+
+### `it` block parameter
+
+The implicit `it` block parameter is compiled as an unnamed required parameter
+in slot 1, with `ItLocalVariableReadNode` reading that slot. This matches
+mruby 4.1.1's parameter layout and `Proc#parameters` results for both blocks
+and lambdas.
 
 ### Regular expressions
 
 Regular expression literals compile to `Regexp.compile(source, flags)`, matching
-mruby 4.0's own compiler. This makes the bytecode portable, but the `Regexp`
-class only exists when the target mruby build links `mruby-regexp`.
+mruby 4.1.1's own compiler. The default mruby 4.1.1 build includes the new
+`mruby-regexp` gem. Match globals such as `$~`, `$&`, `$1`, `` $` ``, `$'`,
+and `$+` compile through `$~` and the private `__group`, `__pre_match`,
+`__post_match`, and `__last_group` methods, matching the 4.1.1 reference.
 
 ### Debug information
 
 The compiler emits the LVAR section by default and the DBG section when `-g`
-is requested. DBG uses mruby 4.0's packed line map, so runtime backtraces and
+is requested. DBG uses mruby 4.1's packed line map, so runtime backtraces and
 error messages include source file names and line numbers. `--remove-lv`
 suppresses local variable names.
 
@@ -233,8 +251,11 @@ their tool, not as part of this compiler.
 
 ## CLI compatibility
 
-The `gomrbc` switches follow mruby 4.0's `mrbc` where the underlying feature
-exists:
+The `gomrbc` switches follow mruby 4.1.1's `mrbc` where the underlying feature
+exists. Note that mruby 4.1.1's `mrbc` is Prism-based and its `--version`
+output reports the RITE format and Prism version rather than a mruby release
+number; `gomrbc --version` continues to print the go-mrbc version and mruby
+target.
 
 - `-c`, `-o<outfile>` (including the attached form and `-o -`), `-v`, and `-g`
   behave like their `mrbc` counterparts.
@@ -256,5 +277,7 @@ with go-mrbvm's `-r` option.
 ## Versioning
 
 The compiler rejects or avoids features that require a different bytecode
-format. The RITE version and opcode table are pinned to mruby 4.0.0. Support
-for mruby 3.x is not planned.
+format. The RITE 04.00 format and opcode table are unchanged from mruby 4.0.0
+to 4.1.1, but the compatibility target, opcode table documentation, and
+reference compiler are pinned to mruby 4.1.1. Support for mruby 3.x and for
+running 4.1.1-targeted bytecode on the 4.0.0 VM is not planned.

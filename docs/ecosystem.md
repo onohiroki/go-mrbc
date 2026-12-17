@@ -7,8 +7,13 @@
 | [`go-mrbc`](https://github.com/onohiroki/go-mrbc) | Ruby-to-bytecode compiler | Reads Ruby source, produces RITE 04.00 bytecode |
 | [`go-mrbvm`](https://github.com/onohiroki/go-mrbvm) | mruby virtual machine | Reads RITE 04.00 bytecode, runs it |
 
-Both target **mruby 4.0.0** and its **RITE 04.00** container. The reference
-implementation for compatibility remains C mruby 4.0.0 (`mruby` and `mrbc`).
+Both target **mruby 4.1.1** and its **RITE 04.00** container. The reference
+implementation for compatibility remains C mruby 4.1.1 (`mruby` and `mrbc`).
+The RITE 04.00 layout and opcode table are unchanged from 4.0.0 to 4.1.1, but
+4.1.1 compiler output relies on new VM details: the private `Kernel`
+`__defined_*` helpers for runtime-operand `defined?`, and the `$~`-based
+match-global helpers with the default `mruby-regexp` gem. Both repositories
+share the updated conformance corpus for these features.
 
 ## Data flow
 
@@ -24,7 +29,7 @@ RITE 04.00 bytecode (.mrb in memory or on disk)
     +-----------------------------+
     |                             |
     v                             v
-go-mrbvm                      mruby 4.0.0
+go-mrbvm                      mruby 4.1.1
 (pure-Go VM)                  (reference VM)
 ```
 
@@ -133,7 +138,7 @@ are in each repository's `THIRD_PARTY_LICENSES.md`.
 
 Both projects target:
 
-- mruby 4.0.0
+- mruby 4.1.1
 - RITE 04.00
 - the default `mrbc` output format for the supported subset
 
@@ -200,7 +205,7 @@ go run ./cmd/mrbtest -manifest testdata/official.txt
 go run ./cmd/mrbtest -manifest testdata/official-gems.txt
 ```
 
-The mruby 4.0.0 reference checkout is a test input; it is not vendored or
+The mruby 4.1.1 reference checkout is a test input; it is not vendored or
 linked into either module.
 
 ## Where to file changes

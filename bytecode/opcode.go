@@ -4,7 +4,7 @@ import (
 	"fmt"
 )
 
-// Opcode is an mruby 4.0.0 instruction opcode.
+// Opcode is an mruby 4.1.1 instruction opcode.
 type Opcode uint8
 
 // OperandKind describes the operand layout of an opcode.
@@ -26,7 +26,7 @@ type opcodeDesc struct {
 	operands OperandKind
 }
 
-// Valid reports whether op is a known mruby 4.0.0 opcode.
+// Valid reports whether op is a known mruby 4.1.1 opcode.
 func (op Opcode) Valid() bool {
 	return int(op) < OpcodeCount
 }

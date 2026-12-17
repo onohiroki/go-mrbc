@@ -1,4 +1,4 @@
-// Package mrbc compiles Ruby source to mruby 4.0.0 bytecode.
+// Package mrbc compiles Ruby source to mruby 4.1.1 bytecode.
 package mrbc
 
 import (
@@ -12,10 +12,10 @@ import (
 )
 
 // Version is the go-mrbc release version.
-const Version = "0.1.1"
+const Version = "0.2.0"
 
 // Target describes the bytecode target.
-const Target = "mruby 4.0.0 / RITE 04.00"
+const Target = "mruby 4.1.1 / RITE 04.00"
 
 // Options controls compilation.
 type Options struct {

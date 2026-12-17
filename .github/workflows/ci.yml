@@ -19,9 +19,9 @@ jobs:
         with:
           ruby-version: "3.3"
 
-      - name: Build mruby 4.0.0
+      - name: Build mruby 4.1.1
         run: |
-          git clone --depth 1 --branch 4.0.0 https://github.com/mruby/mruby.git mruby
+          git clone --depth 1 --branch 4.1.1 --recurse-submodules --shallow-submodules https://github.com/mruby/mruby.git mruby
           cd mruby
           rake
 
@@ -36,8 +36,8 @@ jobs:
           go vet ./...
           go test ./...
 
-      - name: Compile parity against mruby 4.0.0
+      - name: Compile parity against mruby 4.1.1
         run: go run ./cmd/compat -fail mruby/test mruby/mrbgems
 
-      - name: Runtime parity against mruby 4.0.0
+      - name: Runtime parity against mruby 4.1.1
         run: go run ./cmd/runtimecompat -fail -assert mruby/test/assert.rb mruby/test/t mruby/mrbgems

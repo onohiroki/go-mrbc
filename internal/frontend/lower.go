@@ -731,10 +731,15 @@ func (l *lowerer) lowerExpr(node parser.Node) (Expr, error) {
 		if err != nil {
 			return nil, err
 		}
-		read := &Call{exprBase: base(pos), Receiver: receiver, Name: n.ReadName}
-		return l.binaryAssign(read, n.BinaryOperator, value, pos, func(v Expr) Expr {
-			return &Call{exprBase: base(pos), Receiver: receiver, Name: n.WriteName, Args: []Expr{v}}
-		}), nil
+		return &CallOpAssign{
+			exprBase:       base(pos),
+			Receiver:       receiver,
+			ReadName:       n.ReadName,
+			WriteName:      n.WriteName,
+			Operator:       n.BinaryOperator,
+			Value:          value,
+			SafeNavigation: n.IsSAFE_NAVIGATION(),
+		}, nil
 	case *parser.CallAndWriteNode:
 		receiver, err := l.lowerExpr(n.Receiver)
 		if err != nil {
@@ -744,10 +749,15 @@ func (l *lowerer) lowerExpr(node parser.Node) (Expr, error) {
 		if err != nil {
 			return nil, err
 		}
-		read := &Call{exprBase: base(pos), Receiver: receiver, Name: n.ReadName}
-		return l.binaryAssign(read, "&&", value, pos, func(v Expr) Expr {
-			return &Call{exprBase: base(pos), Receiver: receiver, Name: n.WriteName, Args: []Expr{v}}
-		}), nil
+		return &CallOpAssign{
+			exprBase:       base(pos),
+			Receiver:       receiver,
+			ReadName:       n.ReadName,
+			WriteName:      n.WriteName,
+			Operator:       "&&",
+			Value:          value,
+			SafeNavigation: n.IsSAFE_NAVIGATION(),
+		}, nil
 	case *parser.CallOrWriteNode:
 		receiver, err := l.lowerExpr(n.Receiver)
 		if err != nil {
@@ -757,10 +767,15 @@ func (l *lowerer) lowerExpr(node parser.Node) (Expr, error) {
 		if err != nil {
 			return nil, err
 		}
-		read := &Call{exprBase: base(pos), Receiver: receiver, Name: n.ReadName}
-		return l.binaryAssign(read, "||", value, pos, func(v Expr) Expr {
-			return &Call{exprBase: base(pos), Receiver: receiver, Name: n.WriteName, Args: []Expr{v}}
-		}), nil
+		return &CallOpAssign{
+			exprBase:       base(pos),
+			Receiver:       receiver,
+			ReadName:       n.ReadName,
+			WriteName:      n.WriteName,
+			Operator:       "||",
+			Value:          value,
+			SafeNavigation: n.IsSAFE_NAVIGATION(),
+		}, nil
 
 	case *parser.CallNode:
 		return l.lowerCall(n)
@@ -870,11 +885,7 @@ func (l *lowerer) lowerExpr(node parser.Node) (Expr, error) {
 	case *parser.ForwardingSuperNode:
 		return l.lowerForwardingSuper(n)
 	case *parser.DefinedNode:
-		value, err := l.lowerExpr(n.Value)
-		if err != nil {
-			return nil, err
-		}
-		return &Call{exprBase: base(pos), Name: "defined?", Args: []Expr{value}}, nil
+		return l.lowerDefined(n, pos), nil
 	case *parser.MatchPredicateNode:
 		value, err := l.lowerExpr(n.Value)
 		if err != nil {
@@ -914,7 +925,7 @@ func (l *lowerer) lowerExpr(node parser.Node) (Expr, error) {
 		}
 		return &MatchWriteExpr{exprBase: base(pos), Call: call, Targets: targets}, nil
 	case *parser.ItLocalVariableReadNode:
-		return nil, l.errorf(n, "the 'it' block parameter is not supported yet")
+		return &ItRead{exprBase: base(pos)}, nil
 	case *parser.SourceFileNode:
 		return &StringLiteral{exprBase: base(pos), Value: l.source.File}, nil
 	case *parser.SourceLineNode:
@@ -922,7 +933,7 @@ func (l *lowerer) lowerExpr(node parser.Node) (Expr, error) {
 	case *parser.SourceEncodingNode:
 		return &Call{exprBase: base(pos), Name: "__ENCODING__"}, nil
 	case *parser.ShareableConstantNode:
-		return l.lowerExpr(n.Write)
+		return nil, l.errorf(n, "magic comment shareable_constant_value is not supported")
 	case *parser.ConstantPathWriteNode:
 		if n.Target == nil || n.Target.Name == nil {
 			return nil, l.errorf(n, "unsupported constant path target")
@@ -1318,6 +1329,17 @@ func (l *lowerer) lowerPattern(node parser.Node) (Pattern, error) {
 			return nil, err
 		}
 		return &EqualPattern{patternBase: pattern(pos), Value: value}, nil
+	case *parser.ParenthesesNode:
+		// Parentheses can wrap either a nested pattern or an expression
+		// pattern; Prism distinguishes the two by the inner node kind.
+		if isPatternNode(n.Body) {
+			return l.lowerPattern(n.Body)
+		}
+		value, err := l.lowerExpr(n.Body)
+		if err != nil {
+			return nil, err
+		}
+		return &ValuePattern{patternBase: pattern(pos), Value: value}, nil
 	case *parser.ImplicitNode:
 		return l.lowerPattern(n.Value)
 
@@ -1366,6 +1388,26 @@ func (l *lowerer) lowerPattern(node parser.Node) (Pattern, error) {
 		}, nil
 	}
 	return nil, l.errorf(node, "unsupported pattern: %s", nodeName(node))
+}
+
+func isPatternNode(node parser.Node) bool {
+	switch node.(type) {
+	case *parser.IntegerNode, *parser.FloatNode, *parser.RationalNode,
+		*parser.ImaginaryNode, *parser.StringNode,
+		*parser.InterpolatedStringNode, *parser.XStringNode,
+		*parser.InterpolatedXStringNode, *parser.SymbolNode,
+		*parser.InterpolatedSymbolNode, *parser.RegularExpressionNode,
+		*parser.InterpolatedRegularExpressionNode, *parser.NilNode,
+		*parser.TrueNode, *parser.FalseNode, *parser.SelfNode,
+		*parser.ConstantReadNode, *parser.ConstantPathNode, *parser.RangeNode,
+		*parser.LocalVariableTargetNode, *parser.LocalVariableReadNode,
+		*parser.CapturePatternNode, *parser.ArrayPatternNode,
+		*parser.FindPatternNode, *parser.AlternationPatternNode,
+		*parser.PinnedVariableNode, *parser.PinnedExpressionNode,
+		*parser.ImplicitNode, *parser.HashPatternNode, *parser.ParenthesesNode:
+		return true
+	}
+	return false
 }
 
 func (l *lowerer) lowerDef(n *parser.DefNode) (Expr, error) {
@@ -1437,6 +1479,10 @@ func (l *lowerer) lowerParameters(params *parser.ParametersNode) ([]Param, error
 	if params.Rest != nil {
 		switch rest := params.Rest.(type) {
 		case *parser.ImplicitRestNode:
+			// A trailing comma in a parameter list (`|a,|`) is an anonymous
+			// rest parameter; it still enables single-argument array
+			// destructuring in blocks.
+			out = append(out, Param{Pos: l.pos(rest), Kind: ParamRest})
 		case *parser.RestParameterNode:
 			name := ""
 			if rest.Name != nil {
@@ -1528,6 +1574,77 @@ func (l *lowerer) lowerConstantPathTarget(node parser.Node) (string, Expr, error
 		return "", nil, l.errorf(path.Parent, "operator assignment for dynamic constant paths is not supported")
 	}
 	return l.lowerConstantTarget(node)
+}
+
+// lowerDefined implements `defined?` without evaluating its operand.
+// Its classification matches mruby 4.1's Prism-based code generator: a set of
+// node kinds yields a literal answer, a smaller set of runtime-resolved forms
+// calls a private Kernel helper with symbol arguments, and the rest yields nil.
+func (l *lowerer) lowerDefined(n *parser.DefinedNode, pos Position) Expr {
+	e := &DefinedExpr{exprBase: base(pos)}
+	switch v := n.Value.(type) {
+	case *parser.IntegerNode, *parser.FloatNode, *parser.RationalNode,
+		*parser.ImaginaryNode, *parser.StringNode,
+		*parser.InterpolatedStringNode, *parser.XStringNode,
+		*parser.InterpolatedXStringNode, *parser.SymbolNode,
+		*parser.InterpolatedSymbolNode, *parser.RegularExpressionNode,
+		*parser.InterpolatedRegularExpressionNode, *parser.ArrayNode,
+		*parser.HashNode, *parser.KeywordHashNode, *parser.NilNode,
+		*parser.TrueNode, *parser.FalseNode, *parser.RangeNode,
+		*parser.LambdaNode, *parser.DefinedNode, *parser.SourceFileNode,
+		*parser.SourceLineNode, *parser.SourceEncodingNode:
+		e.Static = "expression"
+	case *parser.SelfNode:
+		e.Static = "self"
+	case *parser.LocalVariableReadNode:
+		e.Static = "local-variable"
+	case *parser.LocalVariableWriteNode, *parser.InstanceVariableWriteNode,
+		*parser.GlobalVariableWriteNode, *parser.ClassVariableWriteNode,
+		*parser.ConstantWriteNode, *parser.ConstantPathWriteNode,
+		*parser.MultiWriteNode, *parser.LocalVariableOperatorWriteNode,
+		*parser.LocalVariableOrWriteNode, *parser.LocalVariableAndWriteNode,
+		*parser.InstanceVariableOperatorWriteNode,
+		*parser.InstanceVariableOrWriteNode, *parser.InstanceVariableAndWriteNode,
+		*parser.GlobalVariableOperatorWriteNode,
+		*parser.GlobalVariableOrWriteNode, *parser.GlobalVariableAndWriteNode,
+		*parser.ClassVariableOperatorWriteNode,
+		*parser.ClassVariableOrWriteNode, *parser.ClassVariableAndWriteNode,
+		*parser.ConstantOperatorWriteNode,
+		*parser.ConstantOrWriteNode, *parser.ConstantAndWriteNode,
+		*parser.ConstantPathOperatorWriteNode,
+		*parser.ConstantPathOrWriteNode, *parser.ConstantPathAndWriteNode,
+		*parser.IndexOperatorWriteNode, *parser.IndexOrWriteNode,
+		*parser.IndexAndWriteNode, *parser.CallOperatorWriteNode,
+		*parser.CallOrWriteNode, *parser.CallAndWriteNode:
+		e.Static = "assignment"
+	case *parser.InstanceVariableReadNode:
+		e.Helper = "__defined_ivar?"
+		e.Symbols = []string{v.Name}
+	case *parser.ConstantReadNode:
+		e.Helper = "__defined_const?"
+		e.Symbols = []string{v.Name}
+	case *parser.ConstantPathNode:
+		if parent, ok := v.Parent.(*parser.ConstantReadNode); ok && v.Name != nil {
+			e.Helper = "__defined_const_path?"
+			e.Symbols = []string{parent.Name, *v.Name}
+		}
+	case *parser.GlobalVariableReadNode:
+		e.Helper = "__defined_gvar?"
+		e.Symbols = []string{v.Name}
+	case *parser.ClassVariableReadNode:
+		e.Helper = "__defined_cvar?"
+		e.Symbols = []string{v.Name}
+	case *parser.YieldNode:
+		e.Helper = "__defined_yield?"
+	case *parser.SuperNode, *parser.ForwardingSuperNode:
+		e.Helper = "__defined_super?"
+	case *parser.CallNode:
+		if v.Receiver == nil {
+			e.Helper = "__defined_method?"
+			e.Symbols = []string{v.Name}
+		}
+	}
+	return e
 }
 
 func isConstantPath(node parser.Node) bool {
@@ -2101,7 +2218,7 @@ func (l *lowerer) lowerBlockParameters(node parser.Node) ([]Param, []string, err
 		}
 		return lowered, nil, nil
 	case *parser.ItParametersNode:
-		return nil, nil, l.errorf(node, "the 'it' block parameter is not supported yet")
+		return []Param{{Pos: l.pos(node), Kind: ParamIt}}, nil, nil
 	default:
 		return nil, nil, l.unsupported(node)
 	}

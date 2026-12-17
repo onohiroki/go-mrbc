@@ -8,8 +8,13 @@
 | [`go-mrbc`](https://github.com/onohiroki/go-mrbc) | Ruby → バイトコードのコンパイラ | Ruby ソースを読み、RITE 04.00 を出力 |
 | [`go-mrbvm`](https://github.com/onohiroki/go-mrbvm) | mruby 仮想マシン | RITE 04.00 を読み、実行 |
 
-どちらも **mruby 4.0.0** と **RITE 04.00** を対象にする。互換性の基準は
-引き続き C 実装の mruby 4.0.0 (`mruby` / `mrbc`) である。
+どちらも **mruby 4.1.1** と **RITE 04.00** を対象にする。互換性の基準は
+引き続き C 実装の mruby 4.1.1 (`mruby` / `mrbc`) である。RITE 04.00 の
+レイアウトと opcode テーブルは 4.0.0 から 4.1.1 で変わらないが、4.1.1 の
+コンパイラが生成するバイトコードは新しい VM 機能に依存する。実行時解決の
+`defined?` が呼ぶ private な `Kernel#__defined_*` helper と、`$~` 経由の
+マッチグローバル helper（デフォルト gembox の `mruby-regexp`）である。
+両リポジトリはこれらの機能を含む更新済みの共有 conformance corpus を使う。
 
 ## データフロー
 
@@ -25,7 +30,7 @@ RITE 04.00 バイトコード
     +-----------------------------+
     |                             |
     v                             v
-go-mrbvm                      mruby 4.0.0
+go-mrbvm                      mruby 4.1.1
 (pure Go VM)                  (参照実装)
 ```
 
@@ -126,7 +131,7 @@ mruby の C コードはリンクしない。ChibiRuby (MIT) は先行実装の�
 
 ## 互換ターゲット
 
-- mruby 4.0.0
+- mruby 4.1.1
 - RITE 04.00
 - 対応サブセットにおけるデフォルト `mrbc` の出力形式
 
@@ -192,7 +197,7 @@ go run ./cmd/mrbtest -manifest testdata/official.txt
 go run ./cmd/mrbtest -manifest testdata/official-gems.txt
 ```
 
-mruby 4.0.0 のチェックアウトはテスト入力であり、どちらのモジュールにも
+mruby 4.1.1 のチェックアウトはテスト入力であり、どちらのモジュールにも
 vendoring されない。
 
 ## 変更の置き場所

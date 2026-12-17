@@ -171,6 +171,33 @@ type SplatArg struct {
 	Value Expr
 }
 
+// CallOpAssign is an operator assignment through an attribute or method
+// call, such as `obj.x += 1`, `obj.x ||= 1`, or their safe-navigation forms.
+// Receiver is evaluated once and shared by the read and write calls.
+type CallOpAssign struct {
+	exprBase
+	Receiver       Expr
+	ReadName       string
+	WriteName      string
+	Operator       string // binary operator, "||", or "&&"
+	Value          Expr
+	SafeNavigation bool
+}
+
+// DefinedExpr is the result of a `defined?` expression. Static holds a
+// compile-time answer such as "expression"; otherwise Helper names the runtime
+// helper method and Symbols holds its symbol arguments. With neither set the
+// result is nil. The operand is never evaluated.
+type DefinedExpr struct {
+	exprBase
+	Static  string
+	Helper  string
+	Symbols []string
+}
+
+// ItRead reads the implicit `it` block parameter from slot 1.
+type ItRead struct{ exprBase }
+
 type Block struct {
 	Pos    Position
 	Params []Param
@@ -191,6 +218,7 @@ const (
 	ParamKeywordRest
 	ParamDestructure
 	ParamNoBlock
+	ParamIt
 )
 
 type Param struct {

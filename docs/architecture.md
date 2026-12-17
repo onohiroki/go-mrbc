@@ -1,6 +1,6 @@
 # Architecture
 
-`go-mrbc` compiles Ruby source to mruby 4.0.0 bytecode. The compiler is written
+`go-mrbc` compiles Ruby source to mruby 4.1.1 bytecode. The compiler is written
 in Go; the parser is [Prism](https://github.com/ruby/prism) running as
 WebAssembly through [go-ruby-prism](https://github.com/danielgatis/go-ruby-prism).
 The runtime side is the separate `go-mrbvm` repository; see
@@ -32,7 +32,7 @@ bytecode.DumpBinary
 .mrb (RITE 04.00)
     |
     v
-mruby 4.0.0 VM
+mruby 4.1.1 VM
 ```
 
 The parser can also be invoked directly with `--dump-ast`. The lowered IR can
@@ -151,7 +151,7 @@ dump time it emits:
   `--remove-lv` is used);
 - a `DBG` section with a packed line map when `-g` is requested.
 
-mruby 4.0 reads the packed line map when building backtraces, so runtime errors
+mruby 4.1 reads the packed line map when building backtraces, so runtime errors
 report the original file and line. Child ireps, including method, block,
 lambda, and class bodies, carry their own line maps.
 
@@ -193,6 +193,6 @@ mruby VM:
 - conformance programs and expected outputs are kept in a form the VM project
   can reuse.
 
-The only shared definitions are the RITE 04.00 container, the mruby 4.0.0
+The only shared definitions are the RITE 04.00 container, the mruby 4.1.1
 instruction set, and the value/pool encodings. Internal compiler IR is not part
 of the contract.

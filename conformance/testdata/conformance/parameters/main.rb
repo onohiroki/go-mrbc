@@ -41,16 +41,3 @@ def target(a, b, k: 1, **rest, &blk)
 end
 
 forward(1, 2, k: 3, z: 4) { puts "fwd" }
-
-class PBase
-  def f(a, k: 1)
-    puts a
-    puts k
-  end
-end
-class PChild < PBase
-  def f(...)
-    super(...)
-  end
-end
-PChild.new.f(8, k: 9)
