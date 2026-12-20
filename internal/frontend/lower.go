@@ -5,11 +5,47 @@ import (
 	"encoding/json"
 	"fmt"
 	"math/big"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
+	"sync"
 
 	"github.com/danielgatis/go-ruby-prism/parser"
+	"github.com/tetratelabs/wazero"
 )
+
+// parserRuntimeConfig caches the AOT-compiled prism WebAssembly module, both
+// in memory for repeated compiles in one process and on disk so separate CLI
+// invocations skip recompiling prism.wasm every time.
+var (
+	parserRuntimeOnce sync.Once
+	parserRuntimeCfg  wazero.RuntimeConfig
+)
+
+func cachedParserRuntimeConfig() wazero.RuntimeConfig {
+	parserRuntimeOnce.Do(func() {
+		cache := wazero.NewCompilationCache()
+		dir := os.Getenv("GOMRBC_WAZERO_CACHE")
+		if dir == "" {
+			if base, err := os.UserCacheDir(); err == nil && base != "" {
+				dir = filepath.Join(base, "go-mrbc", "wazero")
+			}
+		}
+		if dir != "" {
+			if disk, err := wazero.NewCompilationCacheWithDir(dir); err == nil {
+				cache = disk
+			}
+		}
+		parserRuntimeCfg = wazero.NewRuntimeConfig().WithCompilationCache(cache)
+	})
+	return parserRuntimeCfg
+}
+
+func newParser(ctx context.Context, options ...parser.ParserOption) (*parser.Parser, error) {
+	options = append(options, parser.WithRuntimeConfig(cachedParserRuntimeConfig()))
+	return parser.NewParser(ctx, options...)
+}
 
 // Lower parses src with Prism and lowers it to the internal IR.
 func Lower(ctx context.Context, src []byte, filename string) (*Program, error) {
@@ -30,7 +66,7 @@ func LowerEvalWithLineOffset(ctx context.Context, src []byte, filename string, o
 }
 
 func lowerWithOptions(ctx context.Context, src []byte, filename string, offset int, partial bool) (*Program, error) {
-	p, err := parser.NewParser(ctx,
+	p, err := newParser(ctx,
 		parser.WithFilePath(filename),
 		parser.WithMainScript(true),
 		parser.WithPartialScript(partial),
@@ -103,7 +139,7 @@ func lowerWithParserOffset(ctx context.Context, p *parser.Parser, src []byte, fi
 
 // DumpAST returns the Prism AST encoded as JSON.
 func DumpAST(ctx context.Context, src []byte, filename string) ([]byte, error) {
-	p, err := parser.NewParser(ctx,
+	p, err := newParser(ctx,
 		parser.WithFilePath(filename),
 		parser.WithMainScript(true),
 		parser.WithEncoding("UTF-8"),
