@@ -65,17 +65,42 @@ func LowerEvalWithLineOffset(ctx context.Context, src []byte, filename string, o
 	return lowerWithOptions(ctx, src, filename, offset, true)
 }
 
-func lowerWithOptions(ctx context.Context, src []byte, filename string, offset int, partial bool) (*Program, error) {
+// Shared parsers live for the lifetime of the process. Constructing a parser
+// instantiates the Prism WebAssembly runtime, so reusing one per parse mode
+// avoids paying that cost on every compilation in long-lived processes.
+var (
+	sharedLowerParsersMu sync.Mutex
+	sharedLowerParsers   [2]*parser.Parser
+)
+
+func sharedLowerParser(ctx context.Context, partial bool) (*parser.Parser, error) {
+	index := 0
+	if partial {
+		index = 1
+	}
+	sharedLowerParsersMu.Lock()
+	defer sharedLowerParsersMu.Unlock()
+	if p := sharedLowerParsers[index]; p != nil {
+		return p, nil
+	}
 	p, err := newParser(ctx,
-		parser.WithFilePath(filename),
+		parser.WithFilePath(""),
 		parser.WithMainScript(true),
 		parser.WithPartialScript(partial),
 		parser.WithEncoding("UTF-8"),
 	)
 	if err != nil {
+		return nil, err
+	}
+	sharedLowerParsers[index] = p
+	return p, nil
+}
+
+func lowerWithOptions(ctx context.Context, src []byte, filename string, offset int, partial bool) (*Program, error) {
+	p, err := sharedLowerParser(ctx, partial)
+	if err != nil {
 		return nil, fmt.Errorf("create parser: %w", err)
 	}
-	defer p.Close(ctx)
 	return lowerWithParserOffset(ctx, p, src, filename, offset)
 }
 
