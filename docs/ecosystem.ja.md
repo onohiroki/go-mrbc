@@ -92,6 +92,7 @@ VM が import するのは `go-mrbc/bytecode`（RITE のデータモデルと
 - RITE 04.00 のコンテナ
 - `bytecode.Irep`、pool、symbol、catch handler、debug line
 - 命令のエンコード / デコードとオペランド幅
+- オプションの `META` セクションと共有の `rite-meta/1` コンパイラメタデータコーデック
 - `go-mrbc` が所有し、両方が実行する conformance corpus
 
 corpus は `go-mrbc` の `conformance` パッケージに埋め込まれ、`go-mrbvm` の

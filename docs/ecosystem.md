@@ -98,6 +98,7 @@ The public contract between the repositories is:
 - the RITE 04.00 container layout
 - the `bytecode.Irep`, pool, symbol, catch-handler, and debug-line model
 - instruction encoding, decoding, and operand widths
+- the optional `META` section and shared `rite-meta/1` compiler metadata codec
 - the conformance corpus and its expected stdout files (owned by `go-mrbc`,
   consumed by both)
 

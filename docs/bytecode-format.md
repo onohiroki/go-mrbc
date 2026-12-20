@@ -17,12 +17,16 @@ All multi-byte integers are **big-endian** unless stated otherwise.
 +-------------------------------+
 | LVAR section (optional)       |
 +-------------------------------+
+| META section (optional)       |
++-------------------------------+
 | END footer (8 bytes)          |
 +-------------------------------+
 ```
 
-The initial implementation emits only the binary header, the `IREP` section,
-and the footer. mruby executes binaries without the optional sections.
+`IREP` is always present. The optional `DBG`, `LVAR`, and `META` sections
+follow it in that order. mruby executes binaries without the optional
+sections; unknown section identifiers are skipped by readers that use section
+sizes.
 
 ## Binary header
 
@@ -32,10 +36,13 @@ and the footer. mruby executes binaries without the optional sections.
 | 4 | 2 | major version | `04` |
 | 6 | 2 | minor version | `00` |
 | 8 | 4 | total binary size | uint32 |
-| 12 | 4 | compiler name | `HSMK` |
+| 12 | 4 | compiler name | `HSMK` (default), or `DumpOptions.CompilerName` |
 | 16 | 4 | compiler version | `0000` |
 
 `binary size` is the size of the whole file, including the header and footer.
+The compiler-name field is exactly four bytes. `DumpOptions.CompilerName`
+overrides it for compilers that want a distinct marker; an empty value keeps
+`HSMK` so mruby output remains unchanged.
 
 ## IREP section
 
@@ -172,7 +179,57 @@ Each irep contributes `nlocals - 1` uint16 entries (registers `R1` through
 `0xFFFF` when the register has no name (for example a hidden block or keyword
 slot).
 
-Sections are written in the order `IREP`, `DBG`, `LVAR`, `END`.
+## META section
+
+The optional `META` section sits after `IREP`/`DBG`/`LVAR` and immediately
+before `END`. It is produced when `DumpOptions.Metadata` is non-empty:
+
+```
+section identifier : "META"
+section size       : uint32 (includes this 8-byte header)
+payload            : section size - 8 bytes, written verbatim
+```
+
+The container layer treats the payload as opaque bytes and preserves them on
+read. `bytecode.ReadMetadata(data)` extracts the payload without decoding or
+executing any ireps and reports whether a `META` section is present. A binary
+may contain at most one `META` section.
+
+Sections are written in the order `IREP`, `DBG`, `LVAR`, `META`, `END`.
+
+### Shared `rite-meta/1` payload
+
+The Go mruby toolchain uses a common UTF-8 payload format for compiler metadata:
+the first line is `rite-meta/1`, followed by ordered `key=value` lines ending
+with `\n`.
+
+```text
+rite-meta/1
+language=ruby
+compiler=go-mrbc
+compiler_version=0.3.0
+```
+
+Keys match `[a-z0-9_.-]+`; values are non-empty UTF-8 without CR, LF, or NUL.
+`language`, `compiler`, `compiler_version`, and `module` are single-valued;
+`requires` and `embedded` may repeat. Unknown keys are preserved as extra
+entries. Duplicate single-valued keys, malformed lines, and unsupported format
+lines are rejected. `bytecode.EncodeMetadata`, `bytecode.ParseMetadata`, and the
+typed `ReadMetadata` helpers in each compiler implement these rules.
+
+Compiler markers and required fields:
+
+| Producer | Header offset 12–15 | `language` | `compiler` | Runtime fields |
+| --- | --- | --- | --- | --- |
+| `go-mrbc` (`gomrbc`, `mrbc.CompileFile`, `mrbc.Dump`) | `GMRC` | `ruby` | `go-mrbc` | none |
+| `py2mrb` | `PY2M` | `python` | `py2mrb` | `requires=pylib`; `embedded=pylib` when the runtime is embedded; `module=NAME` for `-m` |
+| `miniPerl2mrb` | `PERL` | `perl` | `miniperl2mrb` | `requires=perllib`; `embedded=perllib`; no `module` until `-m` is supported |
+
+Header offset 16–19 remains `0000`; compiler versions live in
+`compiler_version`. The low-level `bytecode.DumpBinary` keeps the reference
+`HSMK` name and emits no `META` section unless options override them, so
+`go-mrbc` compiler entry points stamp `GMRC`/metadata while raw container dumps
+remain reference-compatible.
 
 ## Instructions
 

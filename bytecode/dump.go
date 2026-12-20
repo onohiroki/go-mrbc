@@ -19,6 +19,7 @@ const (
 	sectionIrep  = "IREP"
 	sectionDebug = "DBG\x00"
 	sectionLV    = "LVAR"
+	sectionMeta  = "META"
 	sectionEnd   = "END\x00"
 
 	binaryHeaderSize      = 20
@@ -27,12 +28,19 @@ const (
 	irepHeaderSize        = 4 // the record-size field itself; nlocals/nregs/rlen follow
 )
 
-// DumpOptions controls optional sections in a RITE binary.
+// DumpOptions controls optional sections and header fields in a RITE binary.
 type DumpOptions struct {
 	// DebugInfo emits the DBG section with source line information.
 	DebugInfo bool
 	// RemoveLV omits the LVAR section even when local names are available.
 	RemoveLV bool
+	// CompilerName overrides the 4-byte compiler-name field at header offset
+	// 12. An empty value writes "HSMK", matching mruby's mrbc.
+	CompilerName string
+	// Metadata, when non-empty, is appended verbatim as the payload of a META
+	// section after IREP/DBG/LVAR and before END. The container layer treats
+	// the bytes as opaque; producers define their own payload format.
+	Metadata []byte
 }
 
 // DumpBinary serializes top as a RITE 04.00 binary with default options.
@@ -44,6 +52,13 @@ func DumpBinary(top *Irep) ([]byte, error) {
 func DumpBinaryWithOptions(top *Irep, opts DumpOptions) ([]byte, error) {
 	if top == nil {
 		return nil, fmt.Errorf("bytecode: nil irep")
+	}
+	compiler := opts.CompilerName
+	if compiler == "" {
+		compiler = compilerName
+	}
+	if len(compiler) != 4 {
+		return nil, fmt.Errorf("bytecode: compiler name must be 4 bytes, got %d", len(compiler))
 	}
 
 	var irepBody bytes.Buffer
@@ -72,8 +87,18 @@ func DumpBinaryWithOptions(top *Irep, opts DumpOptions) ([]byte, error) {
 			return nil, err
 		}
 	}
+	var metaSection []byte
+	if len(opts.Metadata) > 0 {
+		if uint64(len(opts.Metadata)) > uint64(math.MaxUint32-sectionHeaderSize) {
+			return nil, fmt.Errorf("bytecode: META section too large")
+		}
+		metaSection = make([]byte, 0, sectionHeaderSize+len(opts.Metadata))
+		metaSection = append(metaSection, sectionMeta...)
+		metaSection = append(metaSection, u32(uint32(sectionHeaderSize+len(opts.Metadata)))...)
+		metaSection = append(metaSection, opts.Metadata...)
+	}
 
-	totalSize := binaryHeaderSize + irepSectionSize + len(debugSection) + len(lvSection) + 8
+	totalSize := binaryHeaderSize + irepSectionSize + len(debugSection) + len(lvSection) + len(metaSection) + 8
 	if totalSize > math.MaxUint32 {
 		return nil, fmt.Errorf("bytecode: binary too large: %d bytes", totalSize)
 	}
@@ -83,7 +108,7 @@ func DumpBinaryWithOptions(top *Irep, opts DumpOptions) ([]byte, error) {
 	out = append(out, binaryMajor...)
 	out = append(out, binaryMinor...)
 	out = append(out, u32(uint32(totalSize))...)
-	out = append(out, compilerName...)
+	out = append(out, compiler...)
 	out = append(out, compilerVersion...)
 
 	out = append(out, sectionIrep...)
@@ -93,6 +118,7 @@ func DumpBinaryWithOptions(top *Irep, opts DumpOptions) ([]byte, error) {
 
 	out = append(out, debugSection...)
 	out = append(out, lvSection...)
+	out = append(out, metaSection...)
 
 	out = append(out, sectionEnd...)
 	out = append(out, u32(8)...)

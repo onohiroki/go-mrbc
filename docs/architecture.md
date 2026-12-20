@@ -149,6 +149,12 @@ dump time it emits:
 
 - an `LVAR` section with local variable names per register (unless
   `--remove-lv` is used);
+- an optional `META` section carrying `rite-meta/1` metadata bytes via
+  `bytecode.DumpOptions.Metadata` (placed after `LVAR` and before `END`).
+  `gomrbc` and `mrbc.CompileFile`/`mrbc.Dump` stamp the header compiler name
+  `GMRC` and record `language=ruby`, `compiler=go-mrbc`, and
+  `compiler_version=mrbc.Version`; `bytecode.DumpBinary` remains `HSMK` with no
+  META section for reference compatibility;
 - a `DBG` section with a packed line map when `-g` is requested.
 
 mruby 4.1 reads the packed line map when building backtraces, so runtime errors

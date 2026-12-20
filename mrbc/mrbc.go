@@ -93,8 +93,15 @@ func Dump(irep *bytecode.Irep) ([]byte, error) {
 	return DumpWithOptions(irep, bytecode.DumpOptions{})
 }
 
-// DumpWithOptions serializes an irep as a RITE 04.00 binary.
+// DumpWithOptions serializes an irep as a RITE 04.00 binary with go-mrbc's
+// compiler name and rite-meta/1 metadata. Callers can override CompilerName or
+// Metadata through opts; bytecode.DumpBinary remains the unstamped low-level
+// writer.
 func DumpWithOptions(irep *bytecode.Irep, opts bytecode.DumpOptions) ([]byte, error) {
+	opts, err := addCompilerMetadata(opts)
+	if err != nil {
+		return nil, fmt.Errorf("dump bytecode: %w", err)
+	}
 	binary, err := bytecode.DumpBinaryWithOptions(irep, opts)
 	if err != nil {
 		return nil, fmt.Errorf("dump bytecode: %w", err)

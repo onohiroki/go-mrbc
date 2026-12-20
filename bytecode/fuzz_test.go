@@ -14,5 +14,6 @@ func FuzzReadBinary(f *testing.F) {
 			t.Skip()
 		}
 		_, _ = ReadBinary(data)
+		_, _, _ = ReadMetadata(data)
 	})
 }

@@ -102,7 +102,7 @@ func run(prog string, args []string, stdout, stderr io.Writer) int {
 		return 0
 	}
 
-	binary, err := bytecode.DumpBinaryWithOptions(irep, bytecode.DumpOptions{
+	binary, err := mrbc.DumpWithOptions(irep, bytecode.DumpOptions{
 		DebugInfo: opts.debugInfo,
 		RemoveLV:  opts.removeLV,
 	})

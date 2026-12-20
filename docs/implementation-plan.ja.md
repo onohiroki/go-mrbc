@@ -115,7 +115,7 @@ go-mrbc/
 
 コード生成より先に、手書きの IREP を `mruby` で実行して疎通させる。
 
-- RITE ヘッダ（`RITE` + `0400` + size + `HSMK` + `0000`）
+- RITE ヘッダ（`RITE` + `0400` + size + compiler name + `0000`。`gomrbc` は `GMRC`、低レベル writer の既定は `HSMK`）
 - `IREP` セクション、`END` フッタ
 - irep record:
   - record size / `nlocals` / `nregs` / `rlen`

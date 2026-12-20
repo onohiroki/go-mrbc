@@ -222,6 +222,19 @@ if err != nil {
 binary, err := mrbc.Dump(irep)
 ```
 
+`mrbc.Dump`, `mrbc.DumpWithOptions`, `mrbc.CompileFile`, and the `gomrbc`
+command write `GMRC` in the RITE header compiler-name field, `0000` in the
+version field, and a `META` section in `IREP → DBG → LVAR → META → END` order.
+The META payload uses `rite-meta/1` and records `language=ruby`,
+`compiler=go-mrbc`, and `compiler_version=<mrbc.Version>`. The low-level
+`bytecode.DumpBinary` API keeps `HSMK` and emits no META section for reference
+compatibility.
+
+```go
+meta, found, err := mrbc.ReadMetadata(binary)
+// found == true, meta.Language == "ruby", meta.Compiler == "go-mrbc"
+```
+
 Evaluator implementations pass the caller's local names and enable evaluator
 semantics explicitly:
 
