@@ -105,7 +105,8 @@ func lowerWithOptions(ctx context.Context, src []byte, filename string, offset i
 }
 
 func lowerWithParserOffset(ctx context.Context, p *parser.Parser, src []byte, filename string, lineOffset int) (*Program, error) {
-	source := NewSource(filename, append([]byte(nil), src...))
+	source := NewSource(filename, src)
+	copied := false
 	var result *parser.ParseResult
 	for {
 		parsed, err := p.Parse(ctx, source.text)
@@ -128,6 +129,10 @@ func lowerWithParserOffset(ctx context.Context, p *parser.Parser, src []byte, fi
 			}
 			if source.text[offset-1] != '&' || string(source.text[offset:offset+3]) != "nil" {
 				continue
+			}
+			if !copied {
+				source.text = append([]byte(nil), source.text...)
+				copied = true
 			}
 			copy(source.text[offset-1:offset+3], "&_n_")
 			source.markNoBlockParam(offset)

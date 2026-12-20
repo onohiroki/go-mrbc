@@ -47,7 +47,7 @@ type scope struct {
 	parent *scope
 	kind   scopeKind
 	irep   *bytecode.Irep
-	asm    *assembler
+	asm    assembler
 
 	locals  map[string]int
 	params  []frontend.Param
@@ -84,9 +84,8 @@ func (c *Compiler) newScope(parent *scope, kind scopeKind, params []frontend.Par
 		c:           c,
 		parent:      parent,
 		kind:        kind,
-		irep:        &bytecode.Irep{},
-		asm:         newAssembler(),
-		locals:      make(map[string]int),
+		irep:        &bytecode.Irep{Syms: make([]string, 0, 8)},
+		asm:         assembler{code: make([]byte, 0, 32)},
 		params:      params,
 		blockSlot:   -1,
 		keywordSlot: -1,
@@ -147,6 +146,9 @@ func (s *scope) initLocals(locals []string) error {
 		}
 		if slot > math.MaxUint16 {
 			return fmt.Errorf("compiler: too many local variables")
+		}
+		if s.locals == nil {
+			s.locals = make(map[string]int)
 		}
 		s.locals[name] = slot
 		return nil
@@ -364,7 +366,7 @@ func (s *scope) finish() error {
 	s.irep.Code = s.asm.code
 	s.irep.Nlocals = uint16(s.nlocals)
 	s.irep.Nregs = uint16(nregs)
-	s.irep.Filename = s.c.source.File
+	s.irep.Filename = s.c.file
 	s.irep.Lines = s.lines
 	names := make([]string, s.nlocals)
 	for name, slot := range s.locals {

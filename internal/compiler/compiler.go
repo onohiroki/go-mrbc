@@ -9,7 +9,7 @@ import (
 
 // Compiler lowers the internal IR to mruby 4.1.1 bytecode.
 type Compiler struct {
-	source       *frontend.Source
+	file         string
 	err          error
 	forCounter   int
 	eval         bool
@@ -66,7 +66,7 @@ func CompileWithOptions(program *frontend.Program, file string, src []byte, opts
 		}
 		program.Locals = merged
 	}
-	c := &Compiler{source: frontend.NewSource(file, src), eval: opts.Eval, evalInMethod: opts.EvalInMethod}
+	c := &Compiler{file: file, eval: opts.Eval, evalInMethod: opts.EvalInMethod}
 	top := c.compileTop(program)
 	if c.err != nil {
 		return nil, c.err
@@ -154,7 +154,7 @@ func (c *Compiler) fail(pos frontend.Position, format string, args ...any) {
 		return
 	}
 	c.err = &frontend.Error{
-		File:     c.source.File,
+		File:     c.file,
 		Position: pos,
 		Message:  fmt.Sprintf(format, args...),
 	}

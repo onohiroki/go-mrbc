@@ -1,8 +1,8 @@
 package frontend
 
 import (
+	"bytes"
 	"fmt"
-	"sort"
 )
 
 // Position is a one-based source location.
@@ -22,21 +22,24 @@ type Source struct {
 
 // NewSource records the line starts of text.
 func NewSource(file string, text []byte) *Source {
-	starts := []int{0}
+	starts := make([]int, 1, bytes.Count(text, []byte{'\n'})+1)
+	starts[0] = 0
 	for i, b := range text {
 		if b == '\n' {
 			starts = append(starts, i+1)
 		}
 	}
 	return &Source{
-		File:          file,
-		text:          text,
-		starts:        starts,
-		noBlockParams: make(map[int]bool),
+		File:   file,
+		text:   text,
+		starts: starts,
 	}
 }
 
 func (s *Source) markNoBlockParam(offset int) {
+	if s.noBlockParams == nil {
+		s.noBlockParams = make(map[int]bool)
+	}
 	s.noBlockParams[offset] = true
 }
 
@@ -52,7 +55,17 @@ func (s *Source) Position(offset int) Position {
 	if offset > len(s.text) {
 		offset = len(s.text)
 	}
-	index := sort.Search(len(s.starts), func(i int) bool { return s.starts[i] > offset }) - 1
+	// Find the last line start <= offset.
+	lo, hi := 0, len(s.starts)
+	for lo < hi {
+		mid := int(uint(lo+hi) >> 1)
+		if s.starts[mid] <= offset {
+			lo = mid + 1
+		} else {
+			hi = mid
+		}
+	}
+	index := lo - 1
 	if index < 0 {
 		index = 0
 	}

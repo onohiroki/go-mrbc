@@ -30,10 +30,6 @@ type assembler struct {
 	err       error
 }
 
-func newAssembler() *assembler {
-	return &assembler{labels: make(map[label]int)}
-}
-
 func (a *assembler) emit(op bytecode.Opcode, operands ...uint32) {
 	if a.err != nil {
 		return
@@ -56,6 +52,9 @@ func (a *assembler) bind(l label) {
 	if _, exists := a.labels[l]; exists {
 		a.err = fmt.Errorf("compiler: label %d bound twice", l)
 		return
+	}
+	if a.labels == nil {
+		a.labels = make(map[label]int)
 	}
 	a.labels[l] = len(a.code)
 }
