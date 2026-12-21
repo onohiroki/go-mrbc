@@ -207,7 +207,7 @@ with `\n`.
 rite-meta/1
 language=ruby
 compiler=go-mrbc
-compiler_version=0.3.2
+compiler_version=0.3.3
 ```
 
 Keys match `[a-z0-9_.-]+`; values are non-empty UTF-8 without CR, LF, or NUL.
