@@ -20,9 +20,11 @@ type Source struct {
 	noBlockParams map[int]bool
 }
 
+var newlineBytes = []byte{'\n'}
+
 // NewSource records the line starts of text.
 func NewSource(file string, text []byte) *Source {
-	starts := make([]int, 1, bytes.Count(text, []byte{'\n'})+1)
+	starts := make([]int, 1, bytes.Count(text, newlineBytes)+1)
 	starts[0] = 0
 	for i, b := range text {
 		if b == '\n' {

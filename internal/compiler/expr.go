@@ -47,7 +47,7 @@ func (c *Compiler) compileExpr(s *scope, expr frontend.Expr, dst int) {
 	case *frontend.LocalRead:
 		depth := s.effectiveDepth(e.Depth)
 		if depth == 0 {
-			slot, ok := s.locals[e.Name]
+			slot, ok := s.local(e.Name)
 			if !ok {
 				c.failExpr(e, "unknown local variable %q", e.Name)
 				return
@@ -1169,7 +1169,7 @@ func (c *Compiler) assignIndexed(s *scope, target frontend.MultiTarget, value, i
 	case frontend.TargetLocal:
 		depth := s.effectiveDepth(target.Depth)
 		if depth == 0 {
-			slot, ok := s.locals[target.Name]
+			slot, ok := s.local(target.Name)
 			if !ok {
 				c.fail(target.Pos, "unknown local variable %q", target.Name)
 				return false
@@ -1218,7 +1218,7 @@ func (c *Compiler) assignDirect(s *scope, target frontend.MultiTarget, src int) 
 	case frontend.TargetLocal:
 		depth := s.effectiveDepth(target.Depth)
 		if depth == 0 {
-			slot, ok := s.locals[target.Name]
+			slot, ok := s.local(target.Name)
 			if !ok {
 				c.fail(target.Pos, "unknown local variable %q", target.Name)
 				return false
@@ -1330,7 +1330,7 @@ func (c *Compiler) compileForBlock(parent *scope, e *frontend.ForExpr) *bytecode
 	aspec, _ := s.enterAspec()
 	s.emit(bytecode.OpENTER, aspec)
 
-	synthetic, ok := s.locals[name]
+	synthetic, ok := s.local(name)
 	if !ok {
 		c.fail(e.Position(), "compiler: internal error: missing for-loop value slot")
 		return nil
@@ -1812,7 +1812,7 @@ func (c *Compiler) compileLocalWrite(s *scope, e *frontend.LocalWrite, dst int, 
 	}
 	depth := s.effectiveDepth(e.Depth)
 	if depth == 0 {
-		slot, ok := s.locals[e.Name]
+		slot, ok := s.local(e.Name)
 		if !ok {
 			c.failExpr(e, "unknown local variable %q", e.Name)
 			return
@@ -1889,7 +1889,7 @@ func (c *Compiler) compileLocalOpAssign(s *scope, e *frontend.LocalWrite, dst in
 	if !ok || lit.Value < 0 || lit.Value > math.MaxUint8 {
 		return false
 	}
-	slot, ok := s.locals[e.Name]
+	slot, ok := s.local(e.Name)
 	if !ok || slot > math.MaxUint8 || s.sp > math.MaxUint8 {
 		return false
 	}
@@ -2361,7 +2361,7 @@ func (c *Compiler) rebuildKeywordHash(s *scope, info *methodInfo) {
 	base := s.alloc(len(info.keywordParams) * 2)
 	for i, param := range info.keywordParams {
 		s.emit(bytecode.OpLOADSYM, uint32(base+2*i), s.sym(param.Name))
-		slot, ok := s.method.locals[param.Name]
+		slot, ok := s.method.local(param.Name)
 		if !ok {
 			c.fail(param.Pos, "compiler: unknown keyword parameter %q", param.Name)
 			return

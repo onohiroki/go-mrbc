@@ -1826,6 +1826,9 @@ func (l *lowerer) lowerCallParts(args *parser.ArgumentsNode) ([]Expr, []KeywordA
 			if err != nil {
 				return nil, nil, nil, false, err
 			}
+			if positional == nil {
+				positional = make([]Expr, 0, len(args.Arguments))
+			}
 			positional = append(positional, &SplatArg{exprBase: base(l.pos(node)), Value: value})
 		case *parser.KeywordHashNode:
 			symbolOnly := true
@@ -1848,6 +1851,9 @@ func (l *lowerer) lowerCallParts(args *parser.ArgumentsNode) ([]Expr, []KeywordA
 					if err != nil {
 						return nil, nil, nil, false, err
 					}
+					if keywords == nil {
+						keywords = make([]KeywordArg, 0, len(args.Arguments))
+					}
 					keywords = append(keywords, KeywordArg{
 						Key:   &SymbolLiteral{exprBase: base(l.pos(assoc.Key)), Value: symbol.Unescaped.Value},
 						Value: value,
@@ -1858,6 +1864,9 @@ func (l *lowerer) lowerCallParts(args *parser.ArgumentsNode) ([]Expr, []KeywordA
 			pairs, err := l.lowerHashElements(arg.Elements)
 			if err != nil {
 				return nil, nil, nil, false, err
+			}
+			if keywords == nil {
+				keywords = make([]KeywordArg, 0, len(args.Arguments))
 			}
 			keywords = append(keywords, KeywordArg{
 				Value: &HashLiteral{exprBase: base(l.pos(arg)), Pairs: pairs},
@@ -1878,6 +1887,9 @@ func (l *lowerer) lowerCallParts(args *parser.ArgumentsNode) ([]Expr, []KeywordA
 			expr, err := l.lowerExpr(node)
 			if err != nil {
 				return nil, nil, nil, false, err
+			}
+			if positional == nil {
+				positional = make([]Expr, 0, len(args.Arguments))
 			}
 			positional = append(positional, expr)
 		}
@@ -2374,13 +2386,60 @@ func (l *lowerer) lowerMultiValue(args *parser.ArgumentsNode) (Expr, error) {
 	return &ArrayLiteral{exprBase: base(l.pos(args)), Elements: elements}, nil
 }
 
+// parseSmallDecimal parses a plain decimal integer literal that fits in int64.
+// It rejects underscores, radix prefixes, and values that need big.Int so the
+// caller can fall back to the full literal parser.
+func parseSmallDecimal(raw []byte) (int64, bool) {
+	if len(raw) == 0 || len(raw) > 20 {
+		return 0, false
+	}
+	negative := false
+	i := 0
+	if raw[0] == '+' || raw[0] == '-' {
+		negative = raw[0] == '-'
+		i++
+	}
+	digits := raw[i:]
+	if len(digits) == 0 || len(digits) > 19 {
+		return 0, false
+	}
+	if digits[0] == '0' && len(digits) > 1 {
+		return 0, false
+	}
+	var value uint64
+	for _, c := range digits {
+		if c < '0' || c > '9' {
+			return 0, false
+		}
+		value = value*10 + uint64(c-'0')
+	}
+	const maxInt64 = 1<<63 - 1
+	if negative {
+		if value > uint64(maxInt64)+1 {
+			return 0, false
+		}
+		if value == uint64(maxInt64)+1 {
+			return -maxInt64 - 1, true
+		}
+		return -int64(value), true
+	}
+	if value > maxInt64 {
+		return 0, false
+	}
+	return int64(value), true
+}
+
 func (l *lowerer) lowerInteger(n *parser.IntegerNode, pos Position) (Expr, error) {
 	start := n.Location.StartOffset
 	end := start + n.Location.Length
 	if start < 0 || end > len(l.source.text) || start >= end {
 		return &IntegerLiteral{exprBase: base(pos), Value: n.Value}, nil
 	}
-	raw := string(l.source.text[start:end])
+	rawBytes := l.source.text[start:end]
+	if value, ok := parseSmallDecimal(rawBytes); ok {
+		return &IntegerLiteral{exprBase: base(pos), Value: value}, nil
+	}
+	raw := string(rawBytes)
 	text := strings.ReplaceAll(raw, "_", "")
 	sign := ""
 	if strings.HasPrefix(text, "-") || strings.HasPrefix(text, "+") {

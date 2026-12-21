@@ -408,7 +408,7 @@ func (c *Compiler) emitOptionalDefaults(s *scope) {
 		s.asm.bind(initLabels[i])
 		value := s.alloc(1)
 		c.compileExpr(s, param.Default, value)
-		slot, ok := s.locals[param.Name]
+		slot, ok := s.local(param.Name)
 		if !ok {
 			c.fail(param.Pos, "compiler: unknown parameter %q", param.Name)
 			return
@@ -427,7 +427,7 @@ func (c *Compiler) emitBlockParamCopy(s *scope) {
 		if param.Kind != frontend.ParamBlock || param.Name == "" {
 			continue
 		}
-		slot, ok := s.locals[param.Name]
+		slot, ok := s.local(param.Name)
 		if !ok || slot == s.blockSlot {
 			continue
 		}
@@ -440,7 +440,7 @@ func (c *Compiler) emitParamDestructure(s *scope) {
 		if param.Kind != frontend.ParamDestructure || param.Destructure == nil {
 			continue
 		}
-		slot, ok := s.locals[param.Name]
+		slot, ok := s.local(param.Name)
 		if !ok {
 			c.fail(param.Pos, "compiler: unknown destructured parameter")
 			return
@@ -472,7 +472,7 @@ func (c *Compiler) emitKeywordInit(s *scope) {
 	}
 
 	for _, param := range required {
-		slot, ok := s.locals[param.Name]
+		slot, ok := s.local(param.Name)
 		if !ok {
 			c.fail(param.Pos, "compiler: unknown keyword parameter %q", param.Name)
 			return
@@ -482,7 +482,7 @@ func (c *Compiler) emitKeywordInit(s *scope) {
 
 	sp0 := s.sp
 	for _, param := range optional {
-		slot, ok := s.locals[param.Name]
+		slot, ok := s.local(param.Name)
 		if !ok {
 			c.fail(param.Pos, "compiler: unknown keyword parameter %q", param.Name)
 			return

@@ -102,6 +102,9 @@ type Irep struct {
 
 // AddChild appends a child irep and returns its index.
 func (irep *Irep) AddChild(child *Irep) int {
+	if irep.Reps == nil {
+		irep.Reps = make([]*Irep, 0, 4)
+	}
 	irep.Reps = append(irep.Reps, child)
 	return len(irep.Reps) - 1
 }
@@ -113,6 +116,9 @@ func (irep *Irep) SymbolIndex(name string) int {
 		if existing == name {
 			return i
 		}
+	}
+	if irep.Syms == nil {
+		irep.Syms = make([]string, 0, 8)
 	}
 	irep.Syms = append(irep.Syms, name)
 	return len(irep.Syms) - 1
@@ -141,6 +147,9 @@ func (irep *Irep) PoolIndex(entry PoolEntry) int {
 				return i
 			}
 		}
+	}
+	if irep.Pool == nil {
+		irep.Pool = make([]PoolEntry, 0, 8)
 	}
 	irep.Pool = append(irep.Pool, entry)
 	return len(irep.Pool) - 1

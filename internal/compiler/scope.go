@@ -49,7 +49,7 @@ type scope struct {
 	irep   *bytecode.Irep
 	asm    assembler
 
-	locals  map[string]int
+	locals  []localSlot
 	params  []frontend.Param
 	nlocals int
 	// sp is the first free temporary register, and maxsp is its high-water
@@ -79,13 +79,27 @@ type rescueContext struct {
 	retryLabel label
 }
 
+type localSlot struct {
+	name string
+	slot int
+}
+
+func (s *scope) local(name string) (int, bool) {
+	for i := range s.locals {
+		if s.locals[i].name == name {
+			return s.locals[i].slot, true
+		}
+	}
+	return 0, false
+}
+
 func (c *Compiler) newScope(parent *scope, kind scopeKind, params []frontend.Param, locals []string) *scope {
 	s := &scope{
 		c:           c,
 		parent:      parent,
 		kind:        kind,
-		irep:        &bytecode.Irep{Syms: make([]string, 0, 8)},
-		asm:         assembler{code: make([]byte, 0, 32)},
+		irep:        &bytecode.Irep{},
+		asm:         assembler{code: make([]byte, 0, 128)},
 		params:      params,
 		blockSlot:   -1,
 		keywordSlot: -1,
@@ -138,7 +152,7 @@ func (s *scope) initLocals(locals []string) error {
 		if name == "" {
 			return fmt.Errorf("compiler: empty local variable name")
 		}
-		if existing, exists := s.locals[name]; exists {
+		if existing, exists := s.local(name); exists {
 			if existing != slot {
 				return fmt.Errorf("compiler: duplicate local variable %q", name)
 			}
@@ -147,14 +161,11 @@ func (s *scope) initLocals(locals []string) error {
 		if slot > math.MaxUint16 {
 			return fmt.Errorf("compiler: too many local variables")
 		}
-		if s.locals == nil {
-			s.locals = make(map[string]int)
-		}
-		s.locals[name] = slot
+		s.locals = append(s.locals, localSlot{name: name, slot: slot})
 		return nil
 	}
 	add := func(name string) error {
-		if _, exists := s.locals[name]; exists {
+		if _, exists := s.local(name); exists {
 			return nil
 		}
 		if err := bind(name, next); err != nil {
@@ -321,6 +332,8 @@ func (s *scope) markLine(pos frontend.Position) {
 			s.lines[len(s.lines)-1].Line = line
 			return
 		}
+	} else {
+		s.lines = make([]bytecode.DebugLine, 0, 16)
 	}
 	s.lines = append(s.lines, bytecode.DebugLine{Offset: offset, Line: line})
 }
@@ -334,15 +347,15 @@ func (s *scope) finish() error {
 		return err
 	}
 	for _, ref := range s.asm.catches {
-		begin, ok := s.asm.labels[ref.begin]
+		begin, ok := s.asm.labelOffset(ref.begin)
 		if !ok {
 			return fmt.Errorf("compiler: unbound catch begin label %d", ref.begin)
 		}
-		end, ok := s.asm.labels[ref.end]
+		end, ok := s.asm.labelOffset(ref.end)
 		if !ok {
 			return fmt.Errorf("compiler: unbound catch end label %d", ref.end)
 		}
-		target, ok := s.asm.labels[ref.target]
+		target, ok := s.asm.labelOffset(ref.target)
 		if !ok {
 			return fmt.Errorf("compiler: unbound catch target label %d", ref.target)
 		}
@@ -368,12 +381,15 @@ func (s *scope) finish() error {
 	s.irep.Nregs = uint16(nregs)
 	s.irep.Filename = s.c.file
 	s.irep.Lines = s.lines
-	names := make([]string, s.nlocals)
-	for name, slot := range s.locals {
-		if slot > 0 && slot < len(names) &&
-			!strings.HasPrefix(name, "__gomrbc_for_") &&
-			!strings.HasPrefix(name, "__arg_destructure_") {
-			names[slot] = name
+	var names []string
+	for _, local := range s.locals {
+		if local.slot > 0 && local.slot < s.nlocals &&
+			!strings.HasPrefix(local.name, "__gomrbc_for_") &&
+			!strings.HasPrefix(local.name, "__arg_destructure_") {
+			if names == nil {
+				names = make([]string, s.nlocals)
+			}
+			names[local.slot] = local.name
 		}
 	}
 	s.irep.LocalNames = names
@@ -388,7 +404,7 @@ func (s *scope) resolveUpvar(name string, depth int) (slot int, level int, ok bo
 		}
 		cur = cur.parent
 	}
-	slot, ok = cur.locals[name]
+	slot, ok = cur.local(name)
 	if !ok {
 		return 0, 0, false
 	}
