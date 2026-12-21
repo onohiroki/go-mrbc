@@ -68,48 +68,57 @@ func LowerEvalWithLineOffset(ctx context.Context, src []byte, filename string, o
 // Shared parsers live for the lifetime of the process. Constructing a parser
 // instantiates the Prism WebAssembly runtime, so reusing one per parse mode
 // avoids paying that cost on every compilation in long-lived processes.
+//
+// A parser whose WebAssembly instance traps (for example on excessively
+// nested input) cannot be reused safely; its pool can retain the damaged
+// instance and every later parse fails with out-of-bounds memory access.
+// Serialize parses and discard the whole shared parser on any parse error so
+// the next compilation gets a fresh runtime.
 var (
 	sharedLowerParsersMu sync.Mutex
 	sharedLowerParsers   [2]*parser.Parser
 )
 
-func sharedLowerParser(ctx context.Context, partial bool) (*parser.Parser, error) {
+func parseWithSharedParser(ctx context.Context, partial bool, src []byte) (*parser.ParseResult, error) {
 	index := 0
 	if partial {
 		index = 1
 	}
 	sharedLowerParsersMu.Lock()
 	defer sharedLowerParsersMu.Unlock()
-	if p := sharedLowerParsers[index]; p != nil {
-		return p, nil
+	p := sharedLowerParsers[index]
+	if p == nil {
+		var err error
+		p, err = newParser(ctx,
+			parser.WithFilePath(""),
+			parser.WithMainScript(true),
+			parser.WithPartialScript(partial),
+			parser.WithEncoding("UTF-8"),
+		)
+		if err != nil {
+			return nil, err
+		}
+		sharedLowerParsers[index] = p
 	}
-	p, err := newParser(ctx,
-		parser.WithFilePath(""),
-		parser.WithMainScript(true),
-		parser.WithPartialScript(partial),
-		parser.WithEncoding("UTF-8"),
-	)
+	result, err := p.Parse(ctx, src)
 	if err != nil {
+		_ = p.Close(ctx)
+		sharedLowerParsers[index] = nil
 		return nil, err
 	}
-	sharedLowerParsers[index] = p
-	return p, nil
+	return result, nil
 }
 
 func lowerWithOptions(ctx context.Context, src []byte, filename string, offset int, partial bool) (*Program, error) {
-	p, err := sharedLowerParser(ctx, partial)
-	if err != nil {
-		return nil, fmt.Errorf("create parser: %w", err)
-	}
-	return lowerWithParserOffset(ctx, p, src, filename, offset)
+	return lowerWithParserOffset(ctx, partial, src, filename, offset)
 }
 
-func lowerWithParserOffset(ctx context.Context, p *parser.Parser, src []byte, filename string, lineOffset int) (*Program, error) {
+func lowerWithParserOffset(ctx context.Context, partial bool, src []byte, filename string, lineOffset int) (*Program, error) {
 	source := NewSource(filename, src)
 	copied := false
 	var result *parser.ParseResult
 	for {
-		parsed, err := p.Parse(ctx, source.text)
+		parsed, err := parseWithSharedParser(ctx, partial, source.text)
 		if err != nil {
 			return nil, fmt.Errorf("parse: %w", err)
 		}
