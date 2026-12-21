@@ -12,7 +12,7 @@ import (
 )
 
 // Version is the go-mrbc release version.
-const Version = "0.3.3"
+const Version = "0.3.4"
 
 // Target describes the bytecode target.
 const Target = "mruby 4.1.1 / RITE 04.00"
