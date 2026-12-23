@@ -75,10 +75,8 @@ func (c *Compiler) compileExpr(s *scope, expr frontend.Expr, dst int) {
 			s.emit(bytecode.OpGETGV, uint32(dst), s.sym(e.Name))
 		}
 	case *frontend.GlobalWrite:
-		value := s.alloc(1)
-		c.compileExpr(s, e.Value, value)
-		s.emit(bytecode.OpSETGV, uint32(value), s.sym(e.Name))
-		s.emitMove(dst, value)
+		c.compileExpr(s, e.Value, dst)
+		s.emit(bytecode.OpSETGV, uint32(dst), s.sym(e.Name))
 
 	case *frontend.ConstantRead:
 		s.emit(bytecode.OpGETCONST, uint32(dst), s.sym(e.Name))
@@ -138,22 +136,16 @@ func (c *Compiler) compileExpr(s *scope, expr frontend.Expr, dst int) {
 		}
 
 	case *frontend.InstanceWrite:
-		value := s.alloc(1)
-		c.compileExpr(s, e.Value, value)
-		s.emit(bytecode.OpSETIV, uint32(value), s.sym(e.Name))
-		s.emitMove(dst, value)
+		c.compileExpr(s, e.Value, dst)
+		s.emit(bytecode.OpSETIV, uint32(dst), s.sym(e.Name))
 	case *frontend.ClassVariableRead:
 		s.emit(bytecode.OpGETCV, uint32(dst), s.sym(e.Name))
 	case *frontend.ClassVariableWrite:
-		value := s.alloc(1)
-		c.compileExpr(s, e.Value, value)
-		s.emit(bytecode.OpSETCV, uint32(value), s.sym(e.Name))
-		s.emitMove(dst, value)
+		c.compileExpr(s, e.Value, dst)
+		s.emit(bytecode.OpSETCV, uint32(dst), s.sym(e.Name))
 	case *frontend.ConstantWrite:
-		value := s.alloc(1)
-		c.compileExpr(s, e.Value, value)
-		s.emit(bytecode.OpSETCONST, uint32(value), s.sym(e.Name))
-		s.emitMove(dst, value)
+		c.compileExpr(s, e.Value, dst)
+		s.emit(bytecode.OpSETCONST, uint32(dst), s.sym(e.Name))
 	case *frontend.ConstantPathRead:
 		c.compileExpr(s, e.Parent, dst)
 		s.emit(bytecode.OpGETMCNST, uint32(dst), s.sym(e.Name))
@@ -258,7 +250,7 @@ func (c *Compiler) compileExpr(s *scope, expr frontend.Expr, dst int) {
 		if s.loop != nil {
 			if e.Value != nil {
 				c.compileExpr(s, e.Value, s.loop.resultReg)
-			} else {
+			} else if !s.loop.discardResult {
 				s.emit(bytecode.OpLOADNIL, uint32(s.loop.resultReg))
 			}
 			s.asm.jmpuw(s.loop.breakTarget)
@@ -606,12 +598,43 @@ func (c *Compiler) compileIf(s *scope, e *frontend.IfExpr, dst int) {
 	s.asm.bind(endLabel)
 }
 
+func (c *Compiler) compileIfStmt(s *scope, e *frontend.IfExpr) {
+	cond := s.alloc(1)
+	c.compileExpr(s, e.Cond, cond)
+	elseLabel := s.asm.newLabel()
+	endLabel := s.asm.newLabel()
+	s.asm.jmpIf(bytecode.OpJMPNOT, cond, elseLabel)
+	s.sp = cond
+	c.compileStmt(s, e.Then)
+	if e.Else != nil {
+		s.asm.jmp(endLabel)
+		s.asm.bind(elseLabel)
+		c.compileStmt(s, e.Else)
+		s.asm.bind(endLabel)
+	} else {
+		s.asm.bind(elseLabel)
+	}
+}
+
 func (c *Compiler) compileWhile(s *scope, e *frontend.WhileExpr, dst int) {
+	c.compileWhileCore(s, e, dst, true)
+}
+
+func (c *Compiler) compileWhileStmt(s *scope, e *frontend.WhileExpr) {
+	sp0 := s.sp
+	dummy := s.alloc(1)
+	c.compileWhileCore(s, e, dummy, false)
+	s.sp = sp0
+}
+
+func (c *Compiler) compileWhileCore(s *scope, e *frontend.WhileExpr, dst int, wantResult bool) {
 	end := s.asm.newLabel()
 	condStart := s.asm.newLabel()
 	bodyStart := s.asm.newLabel()
 
-	s.emit(bytecode.OpLOADNIL, uint32(dst))
+	if wantResult {
+		s.emit(bytecode.OpLOADNIL, uint32(dst))
+	}
 	if e.DoWhile {
 		s.asm.jmp(bodyStart)
 	}
@@ -627,7 +650,7 @@ func (c *Compiler) compileWhile(s *scope, e *frontend.WhileExpr, dst int) {
 	// The condition is dead until the next iteration.
 	s.sp = cond
 
-	info := &loopInfo{breakTarget: end, continueTarget: condStart, resultReg: dst}
+	info := &loopInfo{breakTarget: end, continueTarget: condStart, resultReg: dst, discardResult: !wantResult}
 	previous := s.loop
 	s.loop = info
 	s.asm.bind(bodyStart)
@@ -1131,6 +1154,45 @@ func (c *Compiler) compileMultiWrite(s *scope, e *frontend.MultiWrite, dst int) 
 		return
 	}
 	s.emitMove(dst, value)
+}
+
+// compileMultiWriteStmt lowers a statement-position multiple assignment.
+// When both sides have matching simple elements, the RHS values are evaluated
+// into temporaries first and assigned directly, avoiding a temporary Array
+// plus AREF extraction like reference mrbc does.
+func (c *Compiler) compileMultiWriteStmt(s *scope, e *frontend.MultiWrite) {
+	if e.Rest == nil && len(e.Posts) == 0 {
+		if arr, ok := e.Value.(*frontend.ArrayLiteral); ok && len(arr.Elements) == len(e.Targets) && len(arr.Elements) > 0 {
+			hasSplat := false
+			for _, elem := range arr.Elements {
+				if _, ok := elem.(*frontend.SplatArg); ok {
+					hasSplat = true
+					break
+				}
+			}
+			if !hasSplat {
+				sp0 := s.sp
+				base := sp0
+				n := len(arr.Elements)
+				s.setSP(base + n)
+				for i, elem := range arr.Elements {
+					s.setSP(base + i + 1)
+					c.compileExpr(s, elem, base+i)
+				}
+				s.setSP(base + n)
+				for i, target := range e.Targets {
+					if !c.assignDirect(s, target, base+i) {
+						s.sp = sp0
+						return
+					}
+				}
+				s.sp = sp0
+				return
+			}
+		}
+	}
+	tmp := s.alloc(1)
+	c.compileMultiWrite(s, e, tmp)
 }
 
 func (c *Compiler) assignDestructure(s *scope, targets []frontend.MultiTarget, rest *frontend.MultiTarget, posts []frontend.MultiTarget, value, sp0 int) bool {
@@ -1855,7 +1917,7 @@ func simpleValue(expr frontend.Expr) bool {
 	case *frontend.NilLiteral, *frontend.TrueLiteral, *frontend.FalseLiteral,
 		*frontend.SelfExpr, *frontend.IntegerLiteral, *frontend.BigIntLiteral,
 		*frontend.FloatLiteral, *frontend.StringLiteral, *frontend.SymbolLiteral,
-		*frontend.LocalRead:
+		*frontend.LocalRead, *frontend.InstanceRead:
 		return true
 	case *frontend.ArrayLiteral:
 		return len(e.Elements) == 0

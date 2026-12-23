@@ -234,6 +234,37 @@ func (c *Compiler) compileStmt(s *scope, expr frontend.Expr) {
 		return
 	case *frontend.LocalWrite:
 		c.compileLocalWrite(s, e, 0, false)
+	case *frontend.InstanceWrite:
+		value := s.alloc(1)
+		c.compileExpr(s, e.Value, value)
+		s.emit(bytecode.OpSETIV, uint32(value), s.sym(e.Name))
+	case *frontend.GlobalWrite:
+		value := s.alloc(1)
+		c.compileExpr(s, e.Value, value)
+		s.emit(bytecode.OpSETGV, uint32(value), s.sym(e.Name))
+	case *frontend.ClassVariableWrite:
+		value := s.alloc(1)
+		c.compileExpr(s, e.Value, value)
+		s.emit(bytecode.OpSETCV, uint32(value), s.sym(e.Name))
+	case *frontend.ConstantWrite:
+		value := s.alloc(1)
+		c.compileExpr(s, e.Value, value)
+		s.emit(bytecode.OpSETCONST, uint32(value), s.sym(e.Name))
+	case *frontend.ConstantPathWrite:
+		base := s.alloc(2)
+		if e.Parent != nil {
+			c.compileExpr(s, e.Parent, base+1)
+		} else {
+			s.emit(bytecode.OpOCLASS, uint32(base+1))
+		}
+		c.compileExpr(s, e.Value, base)
+		s.emit(bytecode.OpSETMCNST, uint32(base), s.sym(e.Name))
+	case *frontend.MultiWrite:
+		c.compileMultiWriteStmt(s, e)
+	case *frontend.IfExpr:
+		c.compileIfStmt(s, e)
+	case *frontend.WhileExpr:
+		c.compileWhileStmt(s, e)
 	case *frontend.Call:
 		c.compileCallDiscard(s, e)
 	case *frontend.Statements:
@@ -278,9 +309,7 @@ func (c *Compiler) compileMethod(parent *scope, def *frontend.DefExpr) *bytecode
 	if len(def.Body) == 0 {
 		s.emit(bytecode.OpRETNIL)
 	} else {
-		dst := s.alloc(1)
-		c.compileBody(s, def.Body, dst)
-		s.emit(bytecode.OpRETURN, uint32(dst))
+		c.compileMethodBody(s, def.Body, sp0)
 		s.sp = sp0
 	}
 
@@ -289,6 +318,76 @@ func (c *Compiler) compileMethod(parent *scope, def *frontend.DefExpr) *bytecode
 		return nil
 	}
 	return s.irep
+}
+
+// compileMethodBody compiles the method body so that the final expression
+// returns directly, avoiding a temporary register copy for simple values.
+func (c *Compiler) compileMethodBody(s *scope, body []frontend.Expr, sp0 int) {
+	if len(body) == 0 {
+		s.emit(bytecode.OpRETNIL)
+		return
+	}
+	for i := 0; i+1 < len(body); i++ {
+		c.compileStmt(s, body[i])
+		s.setSP(sp0)
+	}
+	c.compileReturnValue(s, body[len(body)-1])
+}
+
+func (c *Compiler) compileReturnValue(s *scope, expr frontend.Expr) {
+	if expr == nil {
+		s.emit(bytecode.OpRETNIL)
+		return
+	}
+	s.markLine(expr.Position())
+	switch e := expr.(type) {
+	case *frontend.NilLiteral:
+		s.emit(bytecode.OpRETNIL)
+		return
+	case *frontend.TrueLiteral:
+		s.emit(bytecode.OpRETTRUE)
+		return
+	case *frontend.FalseLiteral:
+		s.emit(bytecode.OpRETFALSE)
+		return
+	case *frontend.SelfExpr:
+		s.emit(bytecode.OpRETSELF)
+		return
+	case *frontend.LocalRead:
+		if s.effectiveDepth(e.Depth) == 0 {
+			if slot, ok := s.local(e.Name); ok {
+				s.emit(bytecode.OpRETURN, uint32(slot))
+				return
+			}
+		}
+	case *frontend.InstanceWrite:
+		value := s.alloc(1)
+		c.compileExpr(s, e.Value, value)
+		s.emit(bytecode.OpSETIV, uint32(value), s.sym(e.Name))
+		s.emit(bytecode.OpRETURN, uint32(value))
+		return
+	case *frontend.GlobalWrite:
+		value := s.alloc(1)
+		c.compileExpr(s, e.Value, value)
+		s.emit(bytecode.OpSETGV, uint32(value), s.sym(e.Name))
+		s.emit(bytecode.OpRETURN, uint32(value))
+		return
+	case *frontend.ClassVariableWrite:
+		value := s.alloc(1)
+		c.compileExpr(s, e.Value, value)
+		s.emit(bytecode.OpSETCV, uint32(value), s.sym(e.Name))
+		s.emit(bytecode.OpRETURN, uint32(value))
+		return
+	case *frontend.ConstantWrite:
+		value := s.alloc(1)
+		c.compileExpr(s, e.Value, value)
+		s.emit(bytecode.OpSETCONST, uint32(value), s.sym(e.Name))
+		s.emit(bytecode.OpRETURN, uint32(value))
+		return
+	}
+	value := s.alloc(1)
+	c.compileExpr(s, expr, value)
+	s.emit(bytecode.OpRETURN, uint32(value))
 }
 
 func (c *Compiler) compileBlock(parent *scope, block *frontend.Block) *bytecode.Irep {

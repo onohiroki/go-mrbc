@@ -40,6 +40,7 @@ type loopInfo struct {
 	breakTarget    label
 	continueTarget label
 	resultReg      int
+	discardResult  bool
 }
 
 type scope struct {
