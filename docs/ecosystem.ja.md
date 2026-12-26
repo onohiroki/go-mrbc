@@ -117,9 +117,9 @@ corpus は `go-mrbc` の `conformance` パッケージに埋め込まれ、`go-m
 | --- | --- | --- |
 | `go-mrbc/bytecode` | `go-mrbvm` コア | MIT |
 | [dlclark/regexp2](https://github.com/dlclark/regexp2) | `go-mrbvm` の Regexp/MatchData | MIT |
-| [go-ruby-prism](https://github.com/danielgatis/go-ruby-prism) | `go-mrbc`、`gomruby`、`gomirb` | MIT |
+| [go-ruby-prism](https://github.com/danielgatis/go-ruby-prism)（ローカルフォーク） | `go-mrbc`、`gomruby`、`gomirb` | MIT |
 | [Prism](https://github.com/ruby/prism)（`prism.wasm` として同梱） | go-ruby-prism 経由 | MIT |
-| [wazero](https://github.com/tetratelabs/wazero) | Prism の WebAssembly ランタイム | Apache-2.0 |
+| [wasm2go](https://github.com/goccy/wasm2go) | Prism の WebAssembly を Go に変換 | MIT |
 
 mruby (MIT) はバイトコードと VM の仕様、およびテスト入力として参照する。
 mruby の C コードはリンクしない。ChibiRuby (MIT) は先行実装の参照のみで、

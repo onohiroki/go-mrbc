@@ -123,9 +123,9 @@ Direct and linked dependencies:
 | --- | --- | --- |
 | `go-mrbc/bytecode` | `go-mrbvm` core | MIT |
 | [dlclark/regexp2](https://github.com/dlclark/regexp2) | `go-mrbvm` Regexp/MatchData | MIT |
-| [go-ruby-prism](https://github.com/danielgatis/go-ruby-prism) | `go-mrbc`, `gomruby`, `gomirb` | MIT |
+| [go-ruby-prism](https://github.com/danielgatis/go-ruby-prism) (local fork) | `go-mrbc`, `gomruby`, `gomirb` | MIT |
 | [Prism](https://github.com/ruby/prism) (embedded as `prism.wasm`) | through go-ruby-prism | MIT |
-| [wazero](https://github.com/tetratelabs/wazero) | WebAssembly runtime for Prism | Apache-2.0 |
+| [wasm2go](https://github.com/goccy/wasm2go) | translates Prism from WebAssembly to Go | MIT |
 
 mruby (MIT) is the bytecode and VM reference and test input; no mruby C code is
 linked. ChibiRuby (MIT) is referenced as prior art; no code is copied.

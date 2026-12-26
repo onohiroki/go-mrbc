@@ -335,8 +335,8 @@ under the **MIT License**; see [LICENSE](LICENSE).
 The compiler binary links third-party modules:
 
 - [go-ruby-prism](https://github.com/danielgatis/go-ruby-prism) — MIT
-- [Prism](https://github.com/ruby/prism) — MIT, embedded as `prism.wasm`
-- [wazero](https://github.com/tetratelabs/wazero) — Apache-2.0
+- [Prism](https://github.com/ruby/prism) — MIT, embedded as `prism.wasm` and translated with wasm2go
+- [wasm2go](https://github.com/goccy/wasm2go) — MIT
 
 See [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) and
 [third_party/](third_party/) for the notices and full license texts. mruby is

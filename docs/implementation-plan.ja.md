@@ -34,7 +34,7 @@
 Ruby source
     │
     ▼
-go-ruby-prism (WASM / wazero)
+go-ruby-prism (Prism translated to Go via wasm2go)
     │  Prism AST（locals / depth 付き）
     ▼
 internal/frontend
@@ -345,7 +345,7 @@ M1 完了時点で「手続き型＋ブロック＋配列/ハッシュ」のマ�
 | ブロック内 `break` / `return` / ensure の巻き戻し | M1 / M2 では制限付きでエラーにし、M3 で完全対応する |
 | `mrbc` とのバイト差 | 最初からバイト一致を目指さない。動作一致を基準にする |
 | mruby のバージョン差 | 4.1.1 固定。RITE バージョンと opcode テーブルをリポジトリに固定する |
-| Prism / WASM 依存 | バージョンを `go.mod` で固定。パーサは使い回す |
+| Prism 依存 | バージョンを `go.mod` で固定。パーサは使い回す |
 | 未対応構文の誤コンパイル | ホワイトリスト方式。未知ノードは必ずエラーにする |
 
 ## 12. pure Go VM プロジェクトとの関係

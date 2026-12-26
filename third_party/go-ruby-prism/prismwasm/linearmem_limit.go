@@ -1,0 +1,12 @@
+package prismwasm
+
+// The bounds of the linear memory's reservation (see linearmem_guard.go).
+const (
+	// linearMemoryLimit is the most bytes the linear memory may grow to.
+	linearMemoryLimit uint64 = 4294967296
+	// linearMemoryGuard is how far the reservation runs past the limit.
+	linearMemoryGuard uint64 = 4295032832
+	// linearMemoryInstanceLimit reports whether each instance's memory has a
+	// limit of its own, its maxMem, and a reservation only that long plus the guard.
+	linearMemoryInstanceLimit = false
+)
