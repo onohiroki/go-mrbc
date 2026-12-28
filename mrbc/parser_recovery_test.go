@@ -8,8 +8,8 @@ import (
 	"github.com/onohiroki/go-mrbc/mrbc"
 )
 
-// A Prism WebAssembly trap while parsing deeply nested input must not poison
-// the shared parser for later compilations in the same process.
+// A Prism memory access trap while parsing deeply nested input must not
+// poison the shared parser for later compilations in the same process.
 func TestSharedParserRecoversAfterTrap(t *testing.T) {
 	ctx := context.Background()
 	deep := strings.Repeat("(", 1000) + "1" + strings.Repeat(")", 1000)

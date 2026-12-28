@@ -4,9 +4,10 @@
 
 A from-scratch Go implementation of mruby's `mrbc` bytecode compiler.
 
-`go-mrbc` parses Ruby with [go-ruby-prism](https://github.com/danielgatis/go-ruby-prism)
-and produces **RITE 04.00** bytecode that runs on the official **mruby 4.1.1**
-virtual machine. Everything except the parser is implemented in pure Go.
+`go-mrbc` parses Ruby with Prism 1.9.0, translated to Go with
+[wasm2go](https://github.com/goccy/wasm2go), and produces **RITE 04.00**
+bytecode that runs on the official **mruby 4.1.1** virtual machine. Everything
+runs in pure Go without cgo or a WebAssembly runtime.
 
 The long-term goal is to use mruby as an embedded macro language for tools
 written in Go. The runtime side is
@@ -30,11 +31,10 @@ compiler. I discarded that VM and restarted from the compiler in this
 repository. The rebuilt VM is
 [`go-mrbvm`](https://github.com/onohiroki/go-mrbvm).
 
-A from-scratch compiler was feasible because
-[go-ruby-prism](https://github.com/danielgatis/go-ruby-prism) exposes the Prism
-parser to pure Go (Prism itself is embedded as WebAssembly), so mruby's parser
-did not have to be reimplemented. The implementation was written entirely with
-AI coding assistance.
+A from-scratch compiler was feasible because Prism can be built from its
+upstream source and translated from WebAssembly to Go with wasm2go, so mruby's
+parser did not have to be reimplemented. The implementation was written
+entirely with AI coding assistance.
 
 ## The two repositories
 
@@ -98,8 +98,8 @@ known limitations.
 ## Goals
 
 - Compile a practical subset of Ruby to bytecode accepted by mruby 4.1.1.
-- Keep the compiler pipeline pure Go. The only external dependency is the
-  Prism parser, which is shipped as WebAssembly and runs without cgo.
+- Keep the compiler pipeline pure Go. The Prism parser is bundled as generated
+  Go code, so the compiler needs no cgo and no WebAssembly runtime.
 - Prioritize **behavioral compatibility** with `mrbc` over byte-for-byte
   identical output.
 - Keep the bytecode format and opcode definitions reusable by the pure-Go
@@ -278,7 +278,7 @@ Go toolchain.
 
 ```
 Ruby source
-    -> go-ruby-prism (WebAssembly)
+    -> internal/prism (Prism 1.9.0 translated to Go via wasm2go)
     -> Prism AST
     -> frontend lowering
     -> internal IR
@@ -332,13 +332,13 @@ Created and maintained by [onohiroki](https://github.com/onohiroki).
 The original source code and documentation in this repository are licensed
 under the **MIT License**; see [LICENSE](LICENSE).
 
-The compiler binary links third-party modules:
+The compiler binary links third-party code:
 
-- [go-ruby-prism](https://github.com/danielgatis/go-ruby-prism) — MIT
-- [Prism](https://github.com/ruby/prism) — MIT, embedded as `prism.wasm` and translated with wasm2go
+- [Prism](https://github.com/ruby/prism) — MIT, built from source and translated with wasm2go
 - [wasm2go](https://github.com/goccy/wasm2go) — MIT
 
-See [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) and
+The parser AST binding layer includes code derived from go-ruby-prism v1.3.0
+(MIT); see [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) and
 [third_party/](third_party/) for the notices and full license texts. mruby is
 referenced as the bytecode and VM specification; no mruby C code is linked.
 

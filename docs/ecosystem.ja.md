@@ -117,15 +117,14 @@ corpus は `go-mrbc` の `conformance` パッケージに埋め込まれ、`go-m
 | --- | --- | --- |
 | `go-mrbc/bytecode` | `go-mrbvm` コア | MIT |
 | [dlclark/regexp2](https://github.com/dlclark/regexp2) | `go-mrbvm` の Regexp/MatchData | MIT |
-| [go-ruby-prism](https://github.com/danielgatis/go-ruby-prism)（ローカルフォーク） | `go-mrbc`、`gomruby`、`gomirb` | MIT |
-| [Prism](https://github.com/ruby/prism)（`prism.wasm` として同梱） | go-ruby-prism 経由 | MIT |
+| [Prism](https://github.com/ruby/prism) | `go-mrbc`、`gomruby`、`gomirb` | MIT |
 | [wasm2go](https://github.com/goccy/wasm2go) | Prism の WebAssembly を Go に変換 | MIT |
 
 mruby (MIT) はバイトコードと VM の仕様、およびテスト入力として参照する。
 mruby の C コードはリンクしない。ChibiRuby (MIT) は先行実装の参照のみで、
 コードはコピーしていない。
 
-ソース配布では `go.mod`、`go.sum`、`LICENSE`、`NOTICE`、
+ソース配布では `go.mod`、`LICENSE`、`NOTICE`、
 `THIRD_PARTY_LICENSES.md`、`third_party/` を保持する。バイナリ配布では、
 リンクしたコードに対応するライセンスと NOTICE を含める。詳細な
 コンポーネント表は各リポジトリの `THIRD_PARTY_LICENSES.md` にある。

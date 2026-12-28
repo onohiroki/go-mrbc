@@ -9,10 +9,11 @@ semantics implemented by this project follow mruby 4.1.1.
 
 Third-party components used by the compiler:
 
-- go-ruby-prism v1.3.0 (MIT), Copyright (c) 2024 Daniel Gatis; locally
-  vendored in third_party/go-ruby-prism
-- Prism (MIT), Copyright 2022-present, Ruby developers; embedded as
-  prism.wasm inside go-ruby-prism and translated to Go with wasm2go
+- Prism 1.9.0 (MIT), Copyright 2022-present, Ruby developers; built from
+  ruby/prism commit c0e37816e97e23e92524a4070e1b99a4025bc63f and translated
+  to Go with wasm2go
+- go-ruby-prism v1.3.0 (MIT), Copyright (c) 2024 Daniel Gatis; the parser AST
+  binding layer and runtime wrapper are derived from it
 - wasm2go v0.9.1 (MIT), Copyright (c) 2026 Masaaki Goshima; its generated
   runtime code is linked into gomrbc
 - mruby (MIT), Copyright 2010- mruby developers; used as the bytecode

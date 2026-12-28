@@ -123,14 +123,13 @@ Direct and linked dependencies:
 | --- | --- | --- |
 | `go-mrbc/bytecode` | `go-mrbvm` core | MIT |
 | [dlclark/regexp2](https://github.com/dlclark/regexp2) | `go-mrbvm` Regexp/MatchData | MIT |
-| [go-ruby-prism](https://github.com/danielgatis/go-ruby-prism) (local fork) | `go-mrbc`, `gomruby`, `gomirb` | MIT |
-| [Prism](https://github.com/ruby/prism) (embedded as `prism.wasm`) | through go-ruby-prism | MIT |
+| [Prism](https://github.com/ruby/prism) | `go-mrbc`, `gomruby`, `gomirb` | MIT |
 | [wasm2go](https://github.com/goccy/wasm2go) | translates Prism from WebAssembly to Go | MIT |
 
 mruby (MIT) is the bytecode and VM reference and test input; no mruby C code is
 linked. ChibiRuby (MIT) is referenced as prior art; no code is copied.
 
-A source distribution keeps `go.mod`, `go.sum`, `LICENSE`, `NOTICE`,
+A source distribution keeps `go.mod`, `LICENSE`, `NOTICE`,
 `THIRD_PARTY_LICENSES.md`, and `third_party/`. A binary distribution includes
 the license and notice files for the code it links. The full component tables
 are in each repository's `THIRD_PARTY_LICENSES.md`.

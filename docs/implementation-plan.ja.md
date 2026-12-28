@@ -8,8 +8,9 @@
 
 - mruby の `mrbc` を Go で再実装し、Ruby サブセットを mruby 4.1.1 の
   RITE 04.00 バイトコードにコンパイルする。
-- パーサには [go-ruby-prism](https://github.com/danielgatis/go-ruby-prism)
-  を使う。Prism は WebAssembly で動くため cgo は不要。パーサ以外は pure Go。
+- パーサには [Prism](https://github.com/ruby/prism) 1.9.0 の上流ソースから
+  ビルドした WebAssembly を [wasm2go](https://github.com/goccy/wasm2go) で
+  Go に変換したものを使う。cgo も WebAssembly ランタイムも不要で、全体が pure Go。
 - 生成した `.mrb` は本家 mruby 4.1.1 の VM で実行できること。
 - 最終的には、Go 製ツールのマクロ言語として mruby を埋め込めるようにする。
 - pure Go の mruby VM は別プロジェクトとして並行開発する。本リポジトリには
@@ -34,7 +35,7 @@
 Ruby source
     │
     ▼
-go-ruby-prism (Prism translated to Go via wasm2go)
+internal/prism (Prism 1.9.0 translated to Go via wasm2go)
     │  Prism AST（locals / depth 付き）
     ▼
 internal/frontend
@@ -88,7 +89,7 @@ go-mrbc/
 
 ## 4. パーサ統合（M0）
 
-1. `go-ruby-prism` を追加し、パーサを 1 回生成して使い回す。
+1. Prism 1.9.0 の WebAssembly を wasm2go で Go に変換し、パーサを 1 回生成して使い回す。
    - `WithFilePath`、`WithMainScript(true)`、`WithEncoding("UTF-8")` を設定。
 2. Prism の `Errors` / `Warnings` を `file:line:col` 付きで報告する。
    失敗時は `.mrb` を書き出さない。

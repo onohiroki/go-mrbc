@@ -9,7 +9,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/danielgatis/go-ruby-prism/parser"
+	"github.com/onohiroki/go-mrbc/internal/prism/parser"
 )
 
 func newParser(ctx context.Context, options ...parser.ParserOption) (*parser.Parser, error) {
@@ -35,14 +35,14 @@ func LowerEvalWithLineOffset(ctx context.Context, src []byte, filename string, o
 }
 
 // Shared parsers live for the lifetime of the process. Constructing a parser
-// instantiates the Prism WebAssembly runtime, so reusing one per parse mode
-// avoids paying that cost on every compilation in long-lived processes.
+// allocates the Prism linear memory, so reusing one per parse mode avoids
+// paying that cost on every compilation in long-lived processes.
 //
-// A parser whose WebAssembly instance traps (for example on excessively
-// nested input) cannot be reused safely; its pool can retain the damaged
-// instance and every later parse fails with out-of-bounds memory access.
-// Serialize parses and discard the whole shared parser on any parse error so
-// the next compilation gets a fresh runtime.
+// A parser whose Prism instance traps (for example on excessively nested
+// input) cannot be reused safely; its pool can retain the damaged instance
+// and every later parse fails with out-of-bounds memory access. Serialize
+// parses and discard the whole shared parser on any parse error so the next
+// compilation gets a fresh instance.
 var (
 	sharedLowerParsersMu sync.Mutex
 	sharedLowerParsers   [2]*parser.Parser

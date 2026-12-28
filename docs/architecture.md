@@ -1,10 +1,10 @@
 # Architecture
 
 `go-mrbc` compiles Ruby source to mruby 4.1.1 bytecode. The compiler is written
-in Go; the parser is [Prism](https://github.com/ruby/prism) compiled from
-WebAssembly to Go by [wasm2go](https://github.com/goccy/wasm2go) through the
-vendored [go-ruby-prism](https://github.com/danielgatis/go-ruby-prism) parser.
-The runtime side is the separate `go-mrbvm` repository; see
+in Go; the parser is [Prism](https://github.com/ruby/prism) 1.9.0 built from
+its pinned upstream source and translated from WebAssembly to Go by
+[wasm2go](https://github.com/goccy/wasm2go). The generated parser lives under
+`internal/prism`. The runtime side is the separate `go-mrbvm` repository; see
 [ecosystem.md](ecosystem.md) for the shared bytecode contract and release order.
 
 ## Pipeline
@@ -13,7 +13,7 @@ The runtime side is the separate `go-mrbvm` repository; see
 Ruby source
     |
     v
-go-ruby-prism (Prism translated to Go via wasm2go)
+internal/prism (Prism 1.9.0 translated to Go via wasm2go)
     |  Prism AST (generated Go node structs)
     v
 internal/frontend

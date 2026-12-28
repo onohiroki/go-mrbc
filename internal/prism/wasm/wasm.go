@@ -3,7 +3,7 @@ package wasm
 import (
 	"context"
 
-	"github.com/danielgatis/go-ruby-prism/prismwasm"
+	"github.com/onohiroki/go-mrbc/internal/prism/_prismwasm"
 )
 
 // Runtime wraps a wasm2go-translated Prism instance.

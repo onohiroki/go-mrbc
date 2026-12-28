@@ -41,7 +41,7 @@ English summary.
 
 ## M0 - Parser integration
 
-- Add the go-ruby-prism parser.
+- Add the Prism parser.
 - Lower Prism nodes into a small internal IR.
 - Report Prism errors and warnings with file, line, and column.
 - Reject unsupported syntax explicitly.

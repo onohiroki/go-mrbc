@@ -6,7 +6,7 @@ import (
 	"runtime"
 	"sync"
 
-	"github.com/danielgatis/go-ruby-prism/wasm"
+	"github.com/onohiroki/go-mrbc/internal/prism/wasm"
 )
 
 // Parser parses Ruby source into a syntax tree.

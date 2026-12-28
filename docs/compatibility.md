@@ -4,7 +4,7 @@
 
 - Bytecode format: **RITE 04.00**
 - VM: **mruby 4.1.1**
-- Parser: Prism 1.9.0 through go-ruby-prism v1.3.0
+- Parser: Prism 1.9.0 (commit `c0e3781`, translated to Go with wasm2go)
 - Reference compiler: default `mrbc` from mruby 4.1.1
 
 The acceptance criterion is **behavioral compatibility**: a program compiled by
