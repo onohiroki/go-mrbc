@@ -115,7 +115,7 @@ known limitations.
 
 ## Requirements
 
-- Go 1.24 or newer
+- Go 1.25 or newer
 - mruby 4.1.1 (`mrbc` and `mruby`) for the differential test suite
   (optional for building the compiler itself)
 

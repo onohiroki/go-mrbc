@@ -1,6 +1,6 @@
 module github.com/onohiroki/go-mrbc
 
-go 1.24
+go 1.25
 
 require github.com/danielgatis/go-ruby-prism v1.3.0
 
