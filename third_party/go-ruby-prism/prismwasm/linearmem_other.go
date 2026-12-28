@@ -1,4 +1,4 @@
-//go:build !unix
+//go:build !unix && (!windows || (!amd64 && !arm64))
 
 package prismwasm
 
@@ -7,9 +7,10 @@ import (
 	"math"
 )
 
-// Platforms without mmap keep linear memory on the Go heap. Nothing there
-// confines an out-of-bounds guest access to the instance's own memory; see
-// linearmem_guard.go for the guarded layout.
+// Platforms without a guarded reservation keep linear memory on the Go heap.
+// Nothing there confines an out-of-bounds guest access to the instance's own
+// memory; see linearmem_guard.go and linearmem_guard_windows.go for the
+// guarded layouts.
 
 const linearMemoryReserve = linearMemoryLimit + linearMemoryGuard
 

@@ -21,3 +21,13 @@ go run github.com/goccy/wasm2go/cmd/wasm2go@v0.9.1 \
 The wasm2go generator itself requires Go 1.26.5 or newer. Regenerate into an
 empty directory when upgrading Prism or wasm2go, and keep the same
 `-entry-exports` list that `wasm/wasm.go` calls.
+
+Local changes to the generated package:
+
+- `prismwasm/linearmem_guard_windows.go` adds guarded linear memory on
+  64-bit Windows with `VirtualAlloc` (reserve limit + guard, commit pages as
+  the memory grows), matching the Linux/macOS guard.
+- `prismwasm/linearmem_other.go` excludes 64-bit Windows from the plain
+  heap fallback so the new guard file is used instead.
+
+Reapply/keep these two files when regenerating `prismwasm`.
