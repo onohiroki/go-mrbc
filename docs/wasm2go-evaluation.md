@@ -2,46 +2,64 @@
 
 ## 背景
 
-go-mrbc は Prism（`prism.wasm`）を wazero で実行して Ruby をパースしている。パーサはプロセス内で再利用されるが、CLI の初回実行では wazero のコンパイル/キャッシュ処理が起動コストになる。また、コンパイラ本体に対して wazero 依存が大きい。
+go-mrbc は当初、Prism（`prism.wasm`）を wazero で実行して Ruby をパースしていた。パーサはプロセス内で再利用されるが、CLI の初回実行では wazero のコンパイル/キャッシュ処理が起動コストになる。また、コンパイラ本体に対して wazero 依存が大きい。
 
-この評価では、Prism の Wasm を [wasm2go](https://github.com/goccy/wasm2go) で純 Go コードに変換し、wazero を置き換えた場合の効果を実測した。
+この評価では、Prism の Wasm を [wasm2go](https://github.com/goccy/wasm2go) で純 Go コードに変換し、wazero を置き換えた場合の効果を実測した。当初はメモリ保護と Go バージョンの懸念から見送ったが、再評価して Windows 64-bit 対応・自己完結したモジュール構成・Prism の自前ビルドを追加したうえで採用する方針とした。
 
 ## 結論
 
 - **高速化効果は実際に確認できた。** 特に CLI の cold start と通常の parse/compile で明確な改善があった。
-- **ただし現時点では採用しない。** 主な理由は、メモリ安全性が 64-bit Linux/macOS に限定されることと、必要な Go バージョンが上がること。
-- **Windows 対応（wasm2go 側の guard page / メモリ保護）が進んだら再検討する。**
+- **wasm2go 自体の信頼性に問題は見つからなかった。** 全テスト・バイト一致・race・Linux 実行を確認した。
+- **前回の見送り理由は解消済み。**
+  - Windows 64-bit/arm64 に `VirtualAlloc` による guard page 実装を追加した（Linux/macOS と同じメモリ保護）。
+  - Go 1.25 以上を正式な最低バージョンにした。
+  - Prism 1.9.0 を上流ソース（commit `c0e3781`）から自前ビルドし、その手順と SHA-256 を保存した。
+  - 生成済み Go パーサを `internal/prism` に同梱し、go-ruby-prism と wazero への依存を削除した。`go install` を妨げる `replace` もない。
+- **残る確認事項**は Windows 実機/CI での実行確認と、main へのマージ判断。
 
 ## 実験条件
 
-- 日付: 2026-12-26
+- 日付: 2026-12-26（初回評価）、2026-12-28 更新
 - ベースコミット: `d9e8f54` (`release: prepare v0.3.5`)
 - 実験ブランチ: `perf/wasm2go-parser`
-- 実験コミット: `8796e6f`
 - 作業場所: `/Users/hiroki/MyProjects/go-mrbc-wasm2go`（main worktree とは別）
 - 比較用 baseline: 同一コミット `d9e8f54` の detached worktree
-- 実装: `third_party/go-ruby-prism` をローカル vendoring し、`wasm/wasm.go` を wasm2go 生成ランタイム（`prismwasm`）へ差し替え
+- 実装: `internal/prism` に生成済み `_prismwasm` と AST バインディングを同梱し、`internal/prism/wasm` を wasm2go 生成ランタイムへ差し替え
 
-### 生成方法
+### Prism wasm の入手元
+
+- `third_party/prism/prism.wasm` は ruby/prism commit
+  `c0e37816e97e23e92524a4070e1b99a4025bc63f`（Prism 1.9.0、mruby 4.1.1 の
+  Prism submodule と同一 commit）を上流ソースからビルドしたもの
+- ビルド手順は `third_party/prism/Dockerfile` と `third_party/prism/README.md` に保存
+- SHA-256: `4e522c461d5086e43e86e0d3a8914f3c3bcb604d621a53a15e6c9d90c6ffd128`
+- 以前 go-ruby-prism v1.3.0 が同梱していた `prism.wasm` と**バイト単位で一致**した
+
+### Go コード生成方法
 
 ```sh
 go run github.com/goccy/wasm2go/cmd/wasm2go@v0.9.1 \
   -pure \
-  -i third_party/go-ruby-prism/wasm/prism.wasm \
-  -o third_party/go-ruby-prism/prismwasm/prismwasm.go \
+  -i third_party/prism/prism.wasm \
+  -o internal/prism/_prismwasm/prismwasm.go \
   -pkg prismwasm \
-  -import github.com/danielgatis/go-ruby-prism/prismwasm \
+  -import github.com/onohiroki/go-mrbc/internal/prism/_prismwasm \
   -entry-exports calloc,free,pm_serialize_parse,pm_buffer_init,pm_buffer_sizeof,pm_buffer_value,pm_buffer_length,pm_buffer_free
 ```
 
 `-pure` を使った理由: デフォルト（asm/gcasm）生成は `fn402` で失敗したため。
+生成コードは `internal/prism/_prismwasm` にコミットし、通常ビルドでは wasm2go を必要としない。
 
 ## 変更概要
 
-- wazero 依存、`third_party/wazero`、`go.sum`、Wazero compilation cache 設定を削除
-- `internal/frontend/lower.go` の parser 初期化を単純化（Wazero cache/env を廃止）
-- `third_party/go-ruby-prism/prismwasm`（生成コード、約 4.0 MB / 41 files）を追加
-- `third_party/wasm2go/LICENSE` を追加
+- wazero 依存、wazero の vendoring、`go.sum`、Wazero compilation cache 設定を削除
+- `third_party/go-ruby-prism` を削除し、必要なパーサコードを `internal/prism` に移動
+  - `internal/prism/parser`: Prism AST の Go バインディング（go-ruby-prism v1.3.0 由来、MIT）
+  - `internal/prism/wasm`: 生成済み `_prismwasm` を呼ぶラッパー
+  - `internal/prism/_prismwasm`: wasm2go 生成コード（約 4.0 MB / 41 files）
+- `third_party/prism` に自前ビルドした `prism.wasm`、Dockerfile、README、ライセンスを配置
+- `go.mod` から外部依存をなくし、Go 要件を 1.25 に更新
+- Windows 64-bit（amd64/arm64）用の guard page 実装を生成パッケージに追加
 - README / NOTICE / THIRD_PARTY_LICENSES / docs を更新
 
 ## ベンチマーク
@@ -106,48 +124,50 @@ go run github.com/goccy/wasm2go/cmd/wasm2go@v0.9.1 \
 - `RBENV_VERSION=mruby-4.1.1 go run ./cmd/runtimecompat -fail -assert ... mruby/test/t mruby/mrbgems` : 135 files / 135 match
 - `mrbc.TestSharedParserRecoversAfterTrap` : OK（深いネストで trap 後に通常コンパイルへ復帰）
 - baseline / wasm2go で同一 204 corpus をコンパイルし、成功時の `.mrb` 出力を比較: **204/204 バイト一致**
+- self-built `prism.wasm` と以前の go-ruby-prism v1.3.0 同梱物の SHA-256 が一致
 
 ### クロスビルド
 
 `CGO_ENABLED=0 go build ./cmd/gomrbc` で確認:
 
-- OK: `linux/amd64`, `linux/arm64`, `windows/amd64`, `darwin/amd64`, `darwin/arm64`, `freebsd/amd64`, `openbsd/amd64`, `netbsd/amd64`
+- OK: `linux/amd64`, `linux/arm64`, `windows/amd64`, `windows/arm64`, `darwin/amd64`, `darwin/arm64`, `freebsd/amd64`, `openbsd/amd64`, `netbsd/amd64`
 - NG: `linux/386`（`math.MaxUint32` / `(1 << 31)` の既存オーバーフロー。baseline でも同一エラー）
 
 ### Go バージョン
 
-- `go.mod` は `go 1.24` のまま
-- 生成された `prismwasm` は `os.Root.Chmod/Chtimes/Rename/Readlink/Link/Symlink/Chown/Lchown` など Go 1.25 で追加された API を使用
-- `GOTOOLCHAIN=go1.24.0 go build ./...` : **失敗**（上記 API 不足）
-- `GOTOOLCHAIN=go1.25.12 go build ./...` : OK
-- `GOTOOLCHAIN=go1.26.0 go build ./...` : OK
+- `go.mod` と README の最低要件を **Go 1.25** に更新済み
+- 生成された `_prismwasm` は Go 1.25 で追加された `os.Root` の API を使用
+- `GOTOOLCHAIN=go1.25.12` でビルド・`go vet`・全テストが成功
+- wasm2go 生成器自体の実行には Go 1.26.5 以上が必要（開発時のみ）
 
-## リスク / 見送り理由
+## リスクと対応状況
 
-1. **メモリ安全性がプラットフォーム依存**
+1. **メモリ安全性のプラットフォーム差（対応済み・実機確認待ち）**
    - wasm2go の `-pure` 出力は線形メモリへ `unsafe` で直接アクセスする。
-   - guard page による範囲外アクセスの trap は **64-bit Linux / macOS** に限定される（wasm2go docs）。
-   - Windows / 32-bit / その他 Unix はヒープスライスにフォールバックし、guest の OOB をホストメモリ破壊として閉じ込められない可能性がある。
-   - wazero は Wasm runtime として境界チェックされるため、この点では現行方式の方が安全性の性質が明確。
+   - guard page による範囲外アクセスの trap は Linux/macOS と Windows 64-bit（追加実装）で有効。
+   - 深いネスト入力で実際に OOB が起きることは確認済みで、Linux/macOS では guard が安全に trap する。
+   - **Windows 実機での実行確認はまだ行っていない**（クロスビルドと Windows 向け `go vet` のみ）。
+   - 32-bit と BSD 系はヒープフォールバックのままで、パーサに対する非信頼入力の保護は弱い（プロジェクトの既存 32-bit ビルド自体も未対応）。
 
-2. **最低 Go バージョン引き上げが必要**
-   - 現行プロジェクトの宣言（Go 1.24+）と噛み合わない。
-   - wasm2go v0.9.1 自体の実行にも新しい Go が必要。
+2. **最低 Go バージョン（対応済み）**
+   - Go 1.25 に引き上げ、README と `go.mod` を更新した。
 
-3. **生成コードのサイズと保守コスト**
-   - vendored 生成物が約 4 MB / 184k 行規模。
-   - Prism が使っていない WASI 周辺コードも含まれる（`-pure`/単一出力の都合）。
-   - default/asm 生成は現状 `fn402` で失敗するため、生成オプションに制約がある。
+3. **生成コードのサイズと保守コスト（許容）**
+   - 生成物が約 4 MB / 184k 行規模。
+   - Prism を使っていない WASI 周辺コードも含まれるが、通常ビルドの依存は Go 標準ライブラリのみ。
+   - default/asm 生成は現状 `fn402` で失敗するため `-pure` 固定。
+   - 自前ビルド手順と元 commit、生成コマンド、ローカル変更点を `third_party/prism/README.md` に記録済み。
 
-4. **効果がないケースがある**
-   - `CompileLarge` はほぼ同等。コンパイル全体では parse 以外のコストが支配的になるケースがある。
+4. **効果がないケース**
+   - `CompileLarge` はほぼ同等。ただし他ケースの改善とバイナリサイズ削減があるため許容する。
 
-## 再検討条件
+## 残課題
 
-- wasm2go の Windows/非対応プラットフォームでのメモリ保護が十分に改善される
-- 最低 Go バージョン引き上げを許容できる
-- 生成物サイズ/ビルドコストを許容できる、または生成方式（asm backend、WASI stub 削減など）に改善がある
+- Windows 実機または Windows CI 上で、通常コンパイルと深いネスト入力からの復帰を確認する
+- main にマージするか最終判断する
+- 必要なら BSD/32-bit 向けの guard 対応も検討する
 
 ## 最終判断
 
-性能面の収穫は大きいが、クロスプラットフォームな pure Go ツールとしての安全性・互換性要件を満たさないため、**現時点では main へ採用しない**。
+性能・正しさ・配布性の面で採用条件を満たしているため、**wasm2go 方式を採用する**。
+Windows 実機確認は残課題として、main へのマージ前に完了させる。
