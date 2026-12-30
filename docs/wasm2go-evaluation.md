@@ -16,6 +16,7 @@ go-mrbc は当初、Prism（`prism.wasm`）を wazero で実行して Ruby を�
   - Prism 1.9.0 を上流ソース（commit `c0e3781`）から自前ビルドし、その手順と SHA-256 を保存した。
   - 生成済み Go パーサを `internal/prism` に同梱し、go-ruby-prism と wazero への依存を削除した。`go install` を妨げる `replace` もない。
 - **残る確認事項**は Windows 実機/CI での実行確認と、main へのマージ判断。
+- Windows 実行確認は CI の `windows-latest` ジョブ（`go vet ./...` と `go test ./...`）で完了した。
 
 ## 実験条件
 
@@ -146,7 +147,7 @@ go run github.com/goccy/wasm2go/cmd/wasm2go@v0.9.1 \
    - wasm2go の `-pure` 出力は線形メモリへ `unsafe` で直接アクセスする。
    - guard page による範囲外アクセスの trap は Linux/macOS と Windows 64-bit（追加実装）で有効。
    - 深いネスト入力で実際に OOB が起きることは確認済みで、Linux/macOS では guard が安全に trap する。
-   - **Windows 実機での実行確認はまだ行っていない**（クロスビルドと Windows 向け `go vet` のみ）。
+   - Windows 実機/CI での実行確認は完了した（`windows-latest` で `go vet ./...` と `go test ./...` が成功）。
    - 32-bit と BSD 系はヒープフォールバックのままで、パーサに対する非信頼入力の保護は弱い（プロジェクトの既存 32-bit ビルド自体も未対応）。
 
 2. **最低 Go バージョン（対応済み）**
@@ -163,7 +164,7 @@ go run github.com/goccy/wasm2go/cmd/wasm2go@v0.9.1 \
 
 ## 残課題
 
-- Windows 実機または Windows CI 上で、通常コンパイルと深いネスト入力からの復帰を確認する
+- ~~Windows 実機または Windows CI 上で、通常コンパイルと深いネスト入力からの復帰を確認する~~（CI `windows-latest` ジョブで確認済み）
 - main にマージするか最終判断する
 - 必要なら BSD/32-bit 向けの guard 対応も検討する
 
@@ -171,3 +172,5 @@ go run github.com/goccy/wasm2go/cmd/wasm2go@v0.9.1 \
 
 性能・正しさ・配布性の面で採用条件を満たしているため、**wasm2go 方式を採用する**。
 Windows 実機確認は残課題として、main へのマージ前に完了させる。
+
+2026-12-30 追記: `windows-latest` CI ジョブで `go vet ./...` と `go test ./...` が成功し、Windows での実行確認も完了した。
